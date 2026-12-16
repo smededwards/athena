@@ -1,0 +1,88 @@
+name: Quality
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  quality:
+    name: Markdown and pull request quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lint Markdown
+        uses: DavidAnson/markdownlint-cli2-action@v25.0.0
+        with:
+          config: .markdownlint-cli2.jsonc
+          globs: |
+            **/*.md
+            .github/**/*.md
+
+      - name: Validate Conventional Commits and pull request labels
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_PATH: ${{ github.event_path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()]+\))?!?: .+$'
+
+          title=$(jq -r '.pull_request.title' "$EVENT_PATH")
+          if [[ ! "$title" =~ $pattern ]]; then
+            echo '::error::Use a Conventional Commit PR title, for example feat(android): add attention view'
+            exit 1
+          fi
+
+          while IFS= read -r sha; do
+            subject=$(git show -s --format=%s "$sha")
+            if [[ ! "$subject" =~ $pattern ]]; then
+              echo "::error::Commit $sha needs a Conventional Commit subject"
+              exit 1
+            fi
+          done < <(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")
+
+          mapfile -t labels < <(jq -r '.pull_request.labels[]?.name' "$EVENT_PATH")
+          type_labels=()
+          area_labels=()
+          semver_labels=()
+
+          for label in "${labels[@]}"; do
+            case "$label" in
+              type:feat|type:fix|type:docs|type:style|type:refactor|type:perf|type:test|type:build|type:ci|type:chore|type:revert)
+                type_labels+=("$label")
+                ;;
+              area:android|area:mcp|area:skills|area:integrations|area:corvus|area:docs|area:security|area:release)
+                area_labels+=("$label")
+                ;;
+              semver:major|semver:minor|semver:patch|semver:none)
+                semver_labels+=("$label")
+                ;;
+              type:*|area:*|semver:*)
+                echo "::error::Unsupported workflow label: $label"
+                exit 1
+                ;;
+            esac
+          done
+
+          if [[ "${#type_labels[@]}" -ne 1 ]]; then
+            echo '::error::Add exactly one type:* label to the pull request.'
+            exit 1
+          fi
+          if [[ "${#area_labels[@]}" -lt 1 ]]; then
+            echo '::error::Add at least one area:* label to the pull request.'
+            exit 1
+          fi
+          if [[ "${#semver_labels[@]}" -ne 1 ]]; then
+            echo '::error::Add exactly one semver:* label to the pull request.'
+            exit 1
+          fi

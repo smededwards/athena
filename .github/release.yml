@@ -1,0 +1,17 @@
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Features
+      labels:
+        - type:feat
+    - title: Fixes
+      labels:
+        - type:fix
+    - title: Documentation
+      labels:
+        - type:docs
+    - title: Other Changes
+      labels:
+        - '*'

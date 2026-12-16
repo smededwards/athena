@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a reproducible problem.
+title: "fix: "
+labels:
+  - type:fix
+body:
+  - type: markdown
+    attributes:
+      value: Do not include real health, message, call-log or other personal data. Use a redacted or synthetic example.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What Happened?
+      description: Describe the problem and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps To Reproduce
+      description: List the steps that reveal the problem.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected And Actual Results
+      description: Explain what you expected and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Android App
+        - MCP
+        - Skills And Agent Guidance
+        - Lucian Runner
+        - Corvus
+        - Cerebrum
+        - Unsure
+    validations:
+      required: true
