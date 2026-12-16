@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 0
 
       - name: Lint Markdown
-        uses: DavidAnson/markdownlint-cli2-action@v25.0.0
+        uses: DavidAnson/markdownlint-cli2-action@v25.1.0
         with:
           config: .markdownlint-cli2.jsonc
           globs: |
