@@ -50,3 +50,11 @@
 - Before implementing new code, I run the `karpathy-guidelines` skill. I state assumptions, keep the change focused, and define how I will verify it.
 - When I am asked to prepare or open a pull request, I run the `ponytail:ponytail` skill against the proposed changes before creating the PR.
 - I check that required CI passes before merging. If a check fails, I fix it or report the specific blocker.
+
+## Cerebrum Vault Work
+
+- Keep assistant guidance, plans, skills and scripts in Athena. Do not add these project artifacts to the Cerebrum knowledge vault.
+- Read `.agents/skills/TOOL-BOUNDARIES.md` before using an Athena skill or tool on Cerebrum.
+- Read `docs/cerebrum/vault-guidance.md` before changing live Cerebrum records or its Obsidian views.
+- Keep user-facing Markdown knowledge records and the Obsidian Base configuration required by their Dashboard in Cerebrum.
+- Keep all planning-with-files plans under Athena's `.planning/` directory, including plans for Cerebrum work.

@@ -1,13 +1,32 @@
 # Athena Skills
 
-I keep reusable instructions for Athena in `.agents/skills/`. Each skill lives in its own directory and uses `SKILL.md` as its entry point:
+Reusable skills and their scripts live in Athena. Skills are workflow guidance; they do not grant permission for external actions or vault edits.
 
-```text
-.agents/skills/
-└── skill-name/
-    └── SKILL.md
-```
+## Core Skills
 
-I add a skill when it gives Athena a repeatable capability or decision procedure. I keep durable personal knowledge in Cerebrum, executable integrations in Lucian, and communication follow-up rules in Corvus. A skill can reference those components, but it does not replace them.
+- [Cerebrum Attention](./cerebrum-attention/SKILL.md) - summarize active and paused canonical Project/Area records.
+- [Cerebrum Reading](./cerebrum-reading/SKILL.md) - search and read canonical records and Drive resource notes.
+- [Capture](./capture/SKILL.md) - classify supplied material for the current Cerebrum structure.
+- [Project and Area](./project-area/SKILL.md) - create or maintain canonical records.
+- [Reviews](./reviews/SKILL.md) - prepare lightweight reviews using the current records.
+- [Archive](./archive/SKILL.md) - review Archive candidates with explicit confirmation.
+- [Corvus](./corvus/SKILL.md) - apply the communications follow-up protocol.
+- [Career Ops](./career-ops/SKILL.md) - external MIT job-search router used by Artemis; the full career-ops runtime is a separate setup requirement.
 
-I include the skill's purpose, when to use it, required inputs, steps, safety boundaries and expected output. I keep skills focused, AI-agnostic where practical, and free of credentials or private personal records. When I adapt an external skill, I record its source and license in the skill.
+## Writing Skills
+
+- [First Person](./first-person/SKILL.md) - use the writer's perspective only where the text is genuinely personal.
+- [Humanizer](./humanizer/SKILL.md) - remove formulaic prose while preserving meaning and voice.
+- [Grammar Check](./grammar-check/SKILL.md) - correct confirmed errors with minimal edits.
+
+## Planning
+
+- [Planning with Files](./planning-with-files/SKILL.md) - persist plans for substantial multi-step work in Athena.
+
+The planning skill's Codex lifecycle hooks are configured in `.codex/hooks.json`. Plan files for Cerebrum work belong under Athena's `.planning/` directory, never inside the Cerebrum vault.
+
+## Development
+
+- [Karpathy Guidelines](./karpathy-guidelines/SKILL.md) - apply before coding, code review, or refactoring: surface assumptions, keep changes simple and surgical, and define verifiable success criteria.
+
+Run `.agents/scripts/check-cerebrum-all.sh` to check canonical metadata, links, heading case, and plain-text characters in the live vault.

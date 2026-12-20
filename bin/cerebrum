@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Terminal interface to Athena's live Cerebrum read tools and workflows."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ATHENA_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ATHENA_ROOT / ".agents" / "scripts"))
+import athena_mcp
+
+
+def print_attention(result: dict) -> None:
+    print(f"Current attention · {result['anchor_date']} · {result['unique_records']} active/paused records\n")
+    for lane, data in result["lanes"].items():
+        print(f"{lane.replace('_', ' ').title()} ({data['count']})")
+        for record in data["items"]:
+            print(f"  [{record['priority'] or 'no priority'}] {record['title']} — {record['path']}")
+            if record["next_action"]:
+                print(f"      Next: {record['next_action']}")
+        if not data["items"]:
+            print("  None")
+
+
+def resolve_record(identifier: str) -> str:
+    """Accept either a vault-relative canonical path or a unique record folder name."""
+    if "/" in identifier or "\\" in identifier:
+        return identifier
+    wanted = identifier.casefold()
+    matches = [relative for path, relative, _ in athena_mcp.record_files("all")
+               if path.parent.name.casefold() == wanted]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise ValueError(f"No canonical Project or Area folder named {identifier!r} was found.")
+    raise ValueError(f"Folder name {identifier!r} is ambiguous: {', '.join(matches)}")
+
+
+def launch_workflow(name: str) -> int:
+    codex = shutil.which("codex")
+    if codex is None:
+        print("Codex CLI is not on PATH.", file=sys.stderr)
+        return 127
+    if name == "corvus":
+        prompt = (
+            "Use the $corvus skill to update Corvus. Read its current protocol and inspect the "
+            "live Cerebrum vault. Apply authorised updates to existing Corvus records in Cerebrum, "
+            "preserving source links and the vault's current structure. Keep plans and working "
+            "files in Athena. Ask before sending, creating, changing, or deleting Google Workspace "
+            "data. Report unavailable sources as unverified; do not claim a vault update unless "
+            "the file was actually saved."
+        )
+        print("Starting the interactive Corvus workflow in Athena.\n", flush=True)
+        return subprocess.run([
+            codex, "-C", str(ATHENA_ROOT), "--add-dir", str(athena_mcp.vault_root()),
+            "--sandbox", "workspace-write", "--ask-for-approval", "on-request", prompt,
+        ], check=False).returncode
+    print(f"Unknown workflow: {name}", file=sys.stderr)
+    return 2
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="cerebrum", description="Run Athena's Cerebrum functions from a terminal.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    attention = sub.add_parser("attention", help="Show current Project and Area attention lanes.")
+    attention.add_argument("--date", help="Anchor date in YYYY-MM-DD format.")
+    attention.add_argument("--json", action="store_true", help="Print the structured response as JSON.")
+
+    records = sub.add_parser("list", help="List active and paused canonical records.")
+    records.add_argument("record_type", nargs="?", choices=["all", "project", "area"], default="all")
+    records.add_argument("--status", nargs="+", choices=sorted(athena_mcp.STATUSES), default=["active", "paused"])
+    records.add_argument("--json", action="store_true", help="Print the structured response as JSON.")
+
+    read = sub.add_parser("read", help="Read a canonical record or Drive resource note.")
+    read.add_argument("path", help="Vault-relative Markdown path.")
+
+    search = sub.add_parser("search", help="Search canonical records and Drive resource notes.")
+    search.add_argument("query", nargs="+", help="Search words.")
+    search.add_argument("--limit", type=int, default=10)
+    search.add_argument("--json", action="store_true", help="Print the structured response as JSON.")
+
+    update = sub.add_parser("update", help="Update canonical metadata or run an Athena workflow.")
+    update_sub = update.add_subparsers(dest="update_target", required=True)
+    record_update = update_sub.add_parser("record", help="Update fields on one canonical Project or Area.")
+    record_update.add_argument("record", help="Canonical record folder name (for example, perseus) or vault-relative path.")
+    record_update.add_argument("--set", dest="changes", action="append", required=True,
+                               metavar="FIELD=VALUE", help="Set an approved metadata field; repeat as needed.")
+    record_update.add_argument("--dry-run", action="store_true", help="Validate and preview without writing.")
+    workflow_update = update_sub.add_parser("corvus", help="Run the interactive Corvus update workflow.")
+
+    args = parser.parse_args()
+    try:
+        if args.command == "attention":
+            result = athena_mcp.current_attention({"anchor_date": args.date} if args.date else {})
+            if args.json:
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            else:
+                print_attention(result)
+        elif args.command == "list":
+            result = athena_mcp.list_records({"record_type": args.record_type, "status": args.status})
+            if args.json:
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            else:
+                for record in result["records"]:
+                    print(f"[{record['status']}] [{record['priority'] or 'no priority'}] {record['title']} — {record['path']}")
+                    if record["next_action"]:
+                        print(f"  Next: {record['next_action']}")
+                print(f"{result['count']} record(s)")
+        elif args.command == "read":
+            print(athena_mcp.read_note({"path": args.path})["content"], end="")
+        elif args.command == "search":
+            result = athena_mcp.search_notes({"query": " ".join(args.query), "limit": args.limit})
+            if args.json:
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            else:
+                for hit in result["results"]:
+                    print(f"{hit['title']} — {hit['path']} ({hit.get('status') or 'resource'})")
+                    print("  " + hit["snippet"].replace("\n", " ")[:260])
+                print(f"{result['count']} result(s)")
+        elif args.command == "update":
+            if args.update_target == "corvus":
+                return launch_workflow("corvus")
+            changes = {}
+            for assignment in args.changes:
+                field, separator, value = assignment.partition("=")
+                if not separator or not field:
+                    raise ValueError(f"Invalid --set value {assignment!r}; use FIELD=VALUE.")
+                if field in changes:
+                    raise ValueError(f"Field {field!r} was provided more than once.")
+                changes[field] = value
+            path = resolve_record(args.record)
+            result = athena_mcp.update_record(path, changes, dry_run=args.dry_run)
+            action = "Would update" if args.dry_run else "Updated"
+            print(f"{action} {result['path']}: {', '.join(result['updated_fields'])}; "
+                  f"last_updated={result['last_updated']}")
+    except (athena_mcp.RequestError, OSError, ValueError) as exc:
+        print(f"cerebrum: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
