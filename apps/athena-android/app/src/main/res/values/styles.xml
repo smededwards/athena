@@ -1,0 +1,18 @@
+<resources>
+    <style name="Theme.Athena" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/lucian_navy_deep</item>
+    </style>
+
+    <style name="Theme.Athena.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/lucian_navy</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/lucian_icon_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/lucian_navy</item>
+        <item name="postSplashScreenTheme">@style/Theme.Athena</item>
+    </style>
+</resources>
