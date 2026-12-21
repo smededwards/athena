@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/run_sh.py\" session-start.sh",
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/run_sh.py\" session-start.sh",
             "statusMessage": "Loading planning context"
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/run_sh.py\" user-prompt-submit.sh"
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/run_sh.py\" user-prompt-submit.sh"
           }
         ]
       }
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/pre_tool_use.py\"",
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/pre_tool_use.py\"",
             "statusMessage": "Checking plan before tool use"
           }
         ]
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/permission_request.py\""
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/permission_request.py\""
           }
         ]
       }
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/post_tool_use.py\"",
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/post_tool_use.py\"",
             "statusMessage": "Reviewing changes against plan"
           }
         ]
@@ -62,7 +62,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/run_sh.py\" pre-compact.sh",
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/run_sh.py\" pre-compact.sh",
             "statusMessage": "Preparing planning context before compact"
           }
         ]
@@ -73,7 +73,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/stop.py\"",
+            "command": "env PWF_PLAN_ROOT=. python3 \"./.codex/hooks/stop.py\"",
             "timeout": 30
           }
         ]
