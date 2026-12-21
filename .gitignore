@@ -1,9 +1,0 @@
-.DS_Store
-.vscode
-__pycache__/
-*.py[cod]
-**/.gradle/
-**/.kotlin/
-**/build/
-apps/athena-android/local.properties
-career-ops/
