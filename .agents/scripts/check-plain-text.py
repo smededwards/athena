@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 
-ROOT = Path("/Users/smededwards/Obsidian/Cerebrum")
+ROOT = Path.home() / "Obsidian" / "Cerebrum"
 
 # Keep ordinary language characters such as £ and accented names. Current
 # Cerebrum also uses em dashes and middle dots intentionally, so preserve both.

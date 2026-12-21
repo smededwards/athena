@@ -7,7 +7,7 @@ I use Athena's metadata and link checker to review the live Cerebrum vault befor
 From the Athena repository, I run:
 
 ```sh
-python3 .agents/scripts/check-cerebrum.py /Users/smededwards/Obsidian/Cerebrum
+python3 .agents/scripts/check-cerebrum.py ~/Obsidian/Cerebrum
 ```
 
 The checker reads the named Cerebrum directory only. It refuses a parent directory and excludes archive directories, hidden Obsidian state, attachments and Git metadata. It does not edit notes or follow links outside the vault.

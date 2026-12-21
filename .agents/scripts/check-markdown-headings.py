@@ -7,7 +7,7 @@ import re
 import sys
 
 
-ROOT = Path("/Users/smededwards/Obsidian/Cerebrum")
+ROOT = Path.home() / "Obsidian" / "Cerebrum"
 WORD = re.compile(r"([A-Za-z][A-Za-z0-9]*(?:[./'][A-Za-z0-9]+)*)")
 PROTECTED = re.compile(r"(`[^`]*`|\{\{[^}]*\}\})")
 LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")

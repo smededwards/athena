@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_VAULT = Path("/Users/smededwards/Obsidian/Cerebrum")
+DEFAULT_VAULT = Path.home() / "Obsidian" / "Cerebrum"
 WIKILINK = re.compile(r"!?\[\[([^\]]+)\]\]")
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 FENCED = re.compile(r"```.*?```|~~~.*?~~~", re.S)

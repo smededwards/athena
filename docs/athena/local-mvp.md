@@ -4,7 +4,7 @@
 
 The MVP is a small Athena-owned MCP server implemented in `.agents/scripts/athena_mcp.py` with Python's standard library. It uses stdio, reads the live Cerebrum vault, and has no write or sync tools. The initial tools list canonical active/paused Projects and Areas, read one canonical record or Drive-Folders resource note, search those records and resource notes by keywords, and summarize current attention.
 
-The project-level Codex configuration is in [`.codex/config.toml`](../../.codex/config.toml). The launcher is [`.agents/scripts/start-athena-mcp.sh`](../../.agents/scripts/start-athena-mcp.sh). It uses `/Users/smededwards/Obsidian/Cerebrum` by default; set `CEREBRUM_VAULT` to override that path.
+The project-level Codex configuration is in [`.codex/config.toml`](../../.codex/config.toml). The launcher is [`.agents/scripts/start-athena-mcp.sh`](../../.agents/scripts/start-athena-mcp.sh). It uses `~/Obsidian/Cerebrum` by default; set `CEREBRUM_VAULT` to override that path.
 
 ## Start
 
@@ -31,8 +31,8 @@ Example: `cerebrum update record Corvus --set status=active --set 'next_action=R
 Run these scripts from Athena:
 
 ```sh
-python3 .agents/scripts/check-cerebrum.py /Users/smededwards/Obsidian/Cerebrum
-python3 .agents/scripts/check-cerebrum-links.py /Users/smededwards/Obsidian/Cerebrum
+python3 .agents/scripts/check-cerebrum.py ~/Obsidian/Cerebrum
+python3 .agents/scripts/check-cerebrum-links.py ~/Obsidian/Cerebrum
 ```
 
 The first validates canonical record metadata and local links. The second checks Markdown and Obsidian links. Both reject an archive or parent directory as the vault root. The checks adapt the archived Cerebrum-Arc `check-cerebrum.py` and `check-links.py` scripts to the live vault path conventions.

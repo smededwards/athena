@@ -23,7 +23,7 @@ class RequestError(ValueError):
 
 
 def vault_root() -> Path:
-    root = Path(os.environ.get("CEREBRUM_VAULT", "/Users/smededwards/Obsidian/Cerebrum")).expanduser()
+    root = Path(os.environ.get("CEREBRUM_VAULT") or str(Path.home() / "Obsidian" / "Cerebrum")).expanduser()
     if root.name.casefold() != "cerebrum" or not root.is_dir():
         raise RequestError("Configured path must be the live Cerebrum vault directory.")
     return root.resolve()
