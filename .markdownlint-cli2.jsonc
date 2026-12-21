@@ -3,5 +3,13 @@
     "default": true,
     "MD013": false
   },
-  "globs": ["**/*.md"]
+  "globs": [
+    "**/*.md"
+  ],
+  "ignores": [
+    ".agents/skills/career-ops/**",
+    ".agents/skills/humanizer/**",
+    ".agents/skills/planning-with-files/**",
+    ".agents/skills/unslop/**"
+  ]
 }
