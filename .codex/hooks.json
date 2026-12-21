@@ -1,0 +1,83 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/run_sh.py\" session-start.sh",
+            "statusMessage": "Loading planning context"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/run_sh.py\" user-prompt-submit.sh"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|exec_command|apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/pre_tool_use.py\"",
+            "statusMessage": "Checking plan before tool use"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/permission_request.py\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|exec_command|apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/post_tool_use.py\"",
+            "statusMessage": "Reviewing changes against plan"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/run_sh.py\" pre-compact.sh",
+            "statusMessage": "Preparing planning context before compact"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "env PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena python3 \"/Users/smededwards/Developer/Athena/.codex/hooks/stop.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
