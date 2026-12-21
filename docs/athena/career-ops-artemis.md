@@ -8,7 +8,7 @@ Artemis uses the upstream Career Ops skill as its workflow for finding and evalu
 
 - Source: [career-ops-hq/career-ops](https://github.com/career-ops-hq/career-ops)
 - Skill: `.agents/skills/career-ops/SKILL.md`
-- Global Codex copy: `/Users/smededwards/.codex/skills/career-ops/SKILL.md`
+- Global Codex copy: `~/.codex/skills/career-ops/SKILL.md`
 - License: MIT
 
 Use Career Ops with Artemis's current job-search criteria and records. Review generated evaluations and drafts before using them. Career Ops is human-controlled and does not submit applications or send outreach on the user's behalf.

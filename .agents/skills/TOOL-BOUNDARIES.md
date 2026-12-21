@@ -9,7 +9,7 @@
 
 ## Cerebrum Access
 
-- The live Obsidian vault is `/Users/smededwards/Obsidian/Cerebrum`.
+- The live Obsidian vault is `~/Obsidian/Cerebrum`.
 - `Projects/` and `Areas/` contain canonical work records. `Resources/Drive-Folders/` contains Drive pointers.
 - Treat `Cerebrum-Arc` as an archival snapshot. Do not search, index, sync, or write to it.
 - The Athena MCP server is read-only and exposes canonical Project/Area records and Drive-Folders resource notes.

@@ -61,7 +61,7 @@ Refresh `## Next Step` in `task_plan.md` whenever the phase status or immediate 
 
 ## Create and validate
 
-For this setup, planning files for Cerebrum and Athena work belong in the Athena repository under `.planning/`. Start the planning scripts from Athena, or set `PWF_PLAN_ROOT=/Users/smededwards/Developer/Athena`. Do not create planning files in the Cerebrum vault.
+For this setup, planning files for Cerebrum and Athena work belong in the Athena repository under `.planning/`. Start the planning scripts from Athena, or set `PWF_PLAN_ROOT=.`. Do not create planning files in the Cerebrum vault.
 
 Set `PWF_SKILL_DIR` (PowerShell `$env:PWF_SKILL_DIR`) to the directory of this installed skill. Scripts, templates, and references are in the installation. The files created for a task belong in its project. Run the initializer from the validated project root. Pass a task name to create an isolated `.planning/<id>/` directory, then keep the exact printed ID. Omit the name only for a new legacy root plan.
 
