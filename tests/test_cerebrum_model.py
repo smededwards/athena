@@ -17,6 +17,7 @@ class CerebrumModelTests(unittest.TestCase):
     @patch("shutil.which", return_value="/fake/codex")
     @patch("athena_mcp.safe_note", return_value=(Path("/vault/Projects/Test/Test.md"), "Projects/Test/Test.md"))
     def test_update_commands_use_configured_model(self, safe_note, which, run):
+        self.enterContext(patch("athena_mcp.vault_root", return_value="/vault/Cerebrum"))
         model = "test-model"
         for launch, argument in ((COMMAND["launch_workflow"], "corvus"),
                                  (COMMAND["launch_record_workflow"], "test")):
@@ -25,7 +26,7 @@ class CerebrumModelTests(unittest.TestCase):
                 command = run.call_args.args[0]
                 self.assertEqual(command[command.index("--model") + 1], model)
                 self.assertEqual(command[command.index("-C") + 1], str(ROOT))
-                self.assertEqual(command[command.index("--add-dir") + 1], str(Path.home() / "Obsidian" / "Cerebrum"))
+                self.assertEqual(command[command.index("--add-dir") + 1], "/vault/Cerebrum")
 
 
 if __name__ == "__main__":
