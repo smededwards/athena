@@ -87,7 +87,7 @@ class HealthCaptureReader(context: Context) {
                 ),
             )
             records += response.records
-            pageToken = response.pageToken
+            pageToken = nextHealthPageToken(pageToken, response.pageToken)
         } while (pageToken != null)
         return records
     }
