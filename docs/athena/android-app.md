@@ -25,4 +25,49 @@ The phone's metadata-only `sync-errors.log` showed intermittent `UnknownHostExce
 
 The Android app now checks the background-read feature and permission separately, requests it through Health Connect, and reports a clear partial-sync reason if it is not granted. Manual health checks stay available with the existing foreground data permissions. A successful sync with zero newly added health rows now says the health check completed and no new row was reported, rather than suggesting that a health row was added.
 
-The Perseus Communications Log is linked from the Perseus Area record in Cerebrum. Its Calls and SMS headers align with the app's payload fields. The app uses the configured Apps Script endpoint; the exact destination mapping is maintained by that script, not embedded as the spreadsheet ID in the Android app.
+The Communications Log is linked from the Corvus protocol record in Cerebrum and stored in its Drive folder. Its Calls and SMS headers align with the app's payload fields. The app uses the configured Apps Script endpoint; the exact destination mapping is maintained by that script, not embedded as the spreadsheet ID in the Android app. Moving and renaming the same spreadsheet does not change its file ID or require an Android app update.
+
+## Health screen
+
+Open **Health** to check daily Health Connect summaries, record or edit an ADHD
+check-in, log a medicine or supplement, and record heart symptoms. Grant the
+existing Health Connect permissions in **Settings** first. Exercise access is
+optional and can be requested from Health. A check-in can be skipped or saved
+with missing ratings. A dose is only marked taken when explicitly selected.
+Google Tasks completion does not establish ingestion.
+
+Daily summaries use local calendar boundaries and retain the time zone, source
+candidates, weight measurement time and sleep overlap flag. Sleep duration is
+the union of session intervals clipped to each day. Steps use Health Connect's
+aggregate to respect source priority. The current day is a partial window.
+Heart rate is the sample average and is not resting heart rate. Session
+lookback is one day before the first requested date.
+
+### Connector compatibility
+
+The existing weekly payload remains unchanged until the configured endpoint
+advertises `"health-v2"` in its `capabilities` response array. On a subsequent
+sync the app includes `healthV2` with `schemaVersion: 2`, `daily` summaries and
+pending `entries`. The connector must upsert device summaries by `id`, and
+manual entries by `id`, respecting `revision` and preserving manual sheet
+corrections. It must return `acceptedHealthRecords` as an array of objects
+containing the exact `id` and `revision` of each durably accepted manual
+entry. Retries use the same IDs and revisions. An edit made while a sync is
+in flight remains pending. The app retains local entries after acknowledgement.
+
+The connector and workbook mapping must be deployed and verified before
+advertising this capability. Until then, new manual entries remain on the
+phone and daily summaries are available in the Health screen. No live sheet
+ranges are changed by the app update alone. Keep historical imports and
+Google Tasks reconciliation separate from device capture.
+
+Medication checkboxes include a `slot` such as `morning`, `evening`, or
+`daily`. Unchecking revises the same entry to `status: "retracted"`.
+The connector must apply that revision as a retraction before acknowledging it.
+Supplement checkboxes record an explicit confirmation without implying a schedule.
+
+ADHD check-ins now send `ratingScale: "positive-v1"`. Ratings run from 1
+(difficult) to 5 (easy), with unanswered values omitted. Older entries without
+this marker retain their original scale. Editing one converts the former
+negative-direction ratings for starting tasks, distractibility and overwhelm.
+Existing notes are retained when editing an older check-in.

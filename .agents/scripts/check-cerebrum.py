@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 STATUSES = {"active", "paused", "completed", "archived"}
 PRIORITIES = {"critical", "high", "medium", "low"}
-SKIP_DIRS = {".git", ".obsidian", ".codex-attachments", ".trash", "cerebrum-arc"}
+SKIP_DIRS = {".git", ".obsidian", ".codex-attachments", ".trash", "cerebrum-arc", "templates"}
 FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.S)
 WIKILINK = re.compile(r"!?\[\[([^\]]+)\]\]")
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")

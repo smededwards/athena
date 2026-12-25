@@ -2,19 +2,41 @@ package io.cerebrum.lucian
 
 import org.json.JSONArray
 import org.json.JSONObject
+import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-class SyncClient {
+class SyncClient(private val context: Context) {
     companion object {
         private const val TAG = "LucianSync"
     }
 
-    fun postWeeklyCapture(local: LocalCapture, health: HealthCapture?): SyncResult {
+    suspend fun postWeeklyCapture(local: LocalCapture, health: HealthCapture?, background: Boolean = false): SyncResult {
+        val entries = HealthEntries(context)
+        var dailyWarning: String? = null
+        val healthV2 = if (entries.supportsSync()) {
+            val daily = try {
+                if (background && health == null) JSONArray()
+                else kotlinx.coroutines.withTimeoutOrNull(45_000) {
+                    DailyHealthReader(context).lastSevenDays(background = background)
+                } ?: throw IOException("Daily health read timed out")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                dailyWarning = "Daily health read failed; existing sync can continue."
+                JSONArray()
+            }
+            JSONObject().apply {
+                put("schemaVersion", 2)
+                put("daily", daily)
+                put("entries", JSONArray().apply { entries.pending().forEach { put(it) } })
+            }
+        } else null
         val connection = (URL(BuildConfig.LUCIAN_SYNC_ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             instanceFollowRedirects = true
@@ -23,7 +45,7 @@ class SyncClient {
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
         }
-        val payload = payload(local, health).toString()
+        val payload = payload(local, health, healthV2).toString()
         return try {
             connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             val responseCode = connection.responseCode
@@ -40,17 +62,24 @@ class SyncClient {
                 Log.e(TAG, "Connector rejected the capture")
                 throw IOException("Connector rejected the capture")
             }
+            val capabilities = response.optJSONArray("capabilities")
+            val supportsV2 = capabilities != null && (0 until capabilities.length()).any {
+                capabilities.optString(it) == "health-v2"
+            }
+            if (healthV2 != null) response.optJSONArray("acceptedHealthRecords")?.let(entries::acknowledge)
+            entries.setSupportsSync(supportsV2)
             SyncResult(
                 callsAdded = response.optJSONObject("calls")?.optInt("added", 0) ?: 0,
                 smsAdded = response.optJSONObject("sms")?.optInt("added", 0) ?: 0,
                 healthAdded = response.optJSONObject("health")?.optInt("added", 0) ?: 0,
+                dailyWarning = dailyWarning,
             )
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun payload(local: LocalCapture, health: HealthCapture?): JSONObject = JSONObject().apply {
+    private fun payload(local: LocalCapture, health: HealthCapture?, healthV2: JSONObject?): JSONObject = JSONObject().apply {
         val periodEnd = health?.periodEnd ?: Instant.now()
         val periodStart = health?.periodStart ?: periodEnd.minus(7, ChronoUnit.DAYS)
         put("token", BuildConfig.LUCIAN_SYNC_TOKEN)
@@ -62,7 +91,7 @@ class SyncClient {
                 put(JSONObject().apply {
                     put("recordId", call.recordId)
                     put("occurredAt", Instant.ofEpochMilli(call.occurredAt).toString())
-                    put("fromNumber", call.number)
+                    put("fromNumber", logNumber(call.number))
                     put("contactName", call.contactName ?: JSONObject.NULL)
                     put("callLength", call.durationSeconds)
                     put("direction", call.direction)
@@ -74,7 +103,7 @@ class SyncClient {
                 put(JSONObject().apply {
                     put("recordId", message.recordId)
                     put("occurredAt", Instant.ofEpochMilli(message.occurredAt).toString())
-                    put("fromNumber", message.address)
+                    put("fromNumber", logNumber(message.address))
                     put("contactName", message.contactName ?: JSONObject.NULL)
                     put("text", message.body)
                     put("direction", message.direction)
@@ -98,6 +127,18 @@ class SyncClient {
                 else -> ""
             })
         }))
+        if (healthV2 != null) put("healthV2", healthV2)
+    }
+}
+
+internal fun logNumber(number: String): String {
+    val compact = number.trim().replace(Regex("[ ()-]"), "")
+    return when {
+        compact.matches(Regex("\\+44[1-9]\\d{9}")) -> "0" + compact.substring(3)
+        compact.matches(Regex("0044[1-9]\\d{9}")) -> "0" + compact.substring(4)
+        compact.startsWith("+") && compact.drop(1).all(Char::isDigit) -> compact
+        compact.startsWith("0") && compact.all(Char::isDigit) -> compact
+        else -> number
     }
 }
 
@@ -105,4 +146,5 @@ data class SyncResult(
     val callsAdded: Int,
     val smsAdded: Int,
     val healthAdded: Int,
+    val dailyWarning: String? = null,
 )

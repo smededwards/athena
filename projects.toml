@@ -1,0 +1,11 @@
+[defaults]
+agent = "codex"
+model = "gpt-6-luna"
+
+[projects.athena]
+directory = "."
+model = "gpt-6-luna"
+
+[projects.cerebrum]
+directory = "~/Obsidian/Cerebrum"
+model = "gpt-5.6-luna"
