@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Launch a project's configured agent (Python 3.11+)."""
+
+import argparse
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ATHENA_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ATHENA_ROOT / ".agents" / "scripts"))
+from project_config import project_settings
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", help="Run a task using a project's configured model")
+    run.add_argument("project")
+    run.add_argument("prompt", help="Task to run, quoted as one argument")
+    run.add_argument("--model", help="Override the project model for this run")
+    run.add_argument("--dry-run", action="store_true", help="Show selection without launching Codex")
+    args = parser.parse_args(argv)
+    try:
+        if not args.prompt.strip():
+            raise ValueError("Task prompt must not be empty.")
+        directory, model = project_settings(ATHENA_ROOT / "projects.toml", args.project, args.model)
+        command = ["codex", "--ask-for-approval", "on-request", "exec",
+                   "--cd", str(directory), "--model", model,
+                   "--sandbox", "workspace-write", "-"]
+        print(f"Project: {args.project}\nDirectory: {directory}\nAgent: codex\nModel: {model}", flush=True)
+        if args.dry_run:
+            print(shlex.join(command))
+            print("Task will be passed through standard input; no agent was started.")
+            return 0
+        executable = shutil.which("codex")
+        if executable is None:
+            raise FileNotFoundError("Codex CLI is not on PATH.")
+        command[0] = executable
+        result = subprocess.run(command, input=args.prompt, text=True, check=False)
+        if result.returncode:
+            print(f"Codex failed (exit {result.returncode}); no fallback model was used.", file=sys.stderr)
+        return result.returncode if result.returncode >= 0 else 128 - result.returncode
+    except (OSError, ValueError) as error:
+        print(f"athena: {error}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

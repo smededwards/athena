@@ -18,13 +18,44 @@ The server speaks MCP over stdio, so a direct invocation waits for a client conn
 
 ## Terminal CLI
 
-The project command is implemented in [`bin/cerebrum`](../../bin/cerebrum). It provides `cerebrum attention`, `cerebrum list [all|project|area]`, `cerebrum read <vault-relative-path>`, and `cerebrum search <words>`. These commands call the same Athena-owned functions as the MCP server.
+The project command is implemented in [`bin/cerebrum`](../../bin/cerebrum), with a user-level command at `~/.local/bin/cerebrum` so it can run from any working directory. Use `cerebrum --help` or a command's `--help` for the current syntax. `attention`, `list`, `read`, and `search` call the same Athena-owned functions as the MCP server.
 
-`cerebrum update record <folder-name> --set FIELD=VALUE` writes approved scalar metadata to one canonical Project or Area note. Record names match their folder names case-insensitively, so `cerebrum update record perseus --set status=paused` resolves the `Perseus` Area. A vault-relative canonical path is also accepted. Repeat `--set` for multiple fields. Supported fields are `status`, `priority`, `intention`, `next_action`, `due_date`, and `review_date`; `last_updated` is set automatically. `--dry-run` validates and previews the update without saving. It cannot change resource notes or arbitrary Markdown.
+`cerebrum update record <folder-name>` starts a one-shot `codex exec` review for one canonical Project or Area note. For example, `cerebrum update record perseus` resolves the `Perseus` Area by folder name, gives that Codex process write access to the live vault, and asks it to use the Project/Area skill, preserve source links, and edit only that record. It does not open the interactive Codex terminal UI, but it requires Codex CLI on `PATH`. The workflow cannot write to Google Workspace; it returns any mapped Sheet target and proposal for a separate approved write.
+
+`cerebrum update record <folder-name> --set FIELD=VALUE` keeps the direct scalar-metadata update path. Record names match their folders case-insensitively; a vault-relative canonical path is also accepted. Repeat `--set` for multiple fields. Supported fields are `status`, `priority`, `intention`, `next_action`, `due_date`, and `review_date`; `last_updated` is set automatically. `--dry-run` validates and previews the metadata update without saving. This mode cannot change resource notes or arbitrary Markdown.
 
 Example: `cerebrum update record Corvus --set status=active --set 'next_action=Review the current queue'`.
 
-`cerebrum update corvus` starts an interactive Codex session in Athena, grants that session write access to the live Cerebrum folder, and requests the installed Corvus skill. Codex's normal approval flow remains active; the workflow asks before external Google Workspace changes. The executable can be linked into a directory on `PATH` for use from any working directory.
+`cerebrum update corvus` runs the Corvus skill through a one-shot `codex exec` process. It reads the live protocol, uses the configured read-only `cerebrum mail` and `cerebrum drive` commands for current sources, and may update existing canonical Markdown records. It does not perform Google Workspace writes; mapped Sheet proposals are left for an explicit write command. This workflow also requires Codex CLI on `PATH`.
+
+### Read Google correspondence and resources
+
+The optional Google commands use read-only Gmail and Drive scopes plus the Google Sheets read/write scope. Google’s Sheets scope covers the account’s accessible spreadsheets; the CLI narrows each write to an exact file ID, tab, and cell range, shows the change, and requires typing `YES`. It can write native Sheets only; Google Docs remain read-only until a separate previewed writer is added. Configure the OAuth Desktop client JSON kept outside the repositories, then grant these scopes in a one-time browser consent:
+
+```sh
+cerebrum google configure --oauth-client ~/.config/athena/cerebrum/client_secret.json
+cerebrum google auth
+```
+
+The configured path is recorded under `~/.config/athena/cerebrum/config.json`; the OAuth token is stored in `token.json` in that directory, with owner-only file permissions and a private directory. The client JSON itself is not copied. Auth is only initiated by the explicit `google auth` command. Corvus workflow sessions may use the read commands if already configured; otherwise sources remain unverified.
+
+```sh
+cerebrum mail search 'from:example@gmail.com after:2026/01/01' --limit 20
+cerebrum mail search 'newer_than:2d' --limit 20
+cerebrum mail thread THREAD_ID
+cerebrum drive search 'Swan referral'
+cerebrum drive folder DRIVE_FOLDER_ID
+cerebrum drive read-doc GOOGLE_DOC_FILE_ID
+cerebrum drive sheet SPREADSHEET_ID --tab 'Lucian Capture' --range A1:Z50
+cerebrum drive sheet SPREADSHEET_ID --tab SMS --after 2026-12-21
+cerebrum drive write-sheet SPREADSHEET_ID --tab Status --range A2:E2 --values-json '[["Topic","Verified status","Next action","Source","Checked"]]'
+# For write-record, provide a JSON matrix matching the selected record's mapped range.
+cerebrum drive write-record RECORD --values-json "$VALUES_JSON"
+```
+
+`drive folder` lists up to 100 direct children of a folder. `drive read-doc` reads native Google Docs. `drive sheet` reads native Google Sheets and `.xlsx` workbooks; `--after YYYY-MM-DD` keeps the header and rows whose first cell has an ISO date on or after the cutoff. `drive write-sheet` requires an exact native Sheet ID, tab, explicit bounded range, and rectangular JSON values. `drive write-record` resolves the Sheet ID, tab, and range from the selected record's `Resources/Drive-Folders/<record>-drive-folder.md` frontmatter (`status_sheet_id`, `status_sheet_tab`, and `status_sheet_range`). Both write commands display current and proposed values and require typing `YES`; if the range already matches, they report `already_current` without writing. A revision-checked update rejects a stale preview, then reads the same range back and reports success only when values match. These commands do not create files or infer a write target from a folder listing.
+
+The `write-sheet` example above is a syntax example only; replace its values with the approved content for the named range. `write-record` requires a matrix matching the full mapped range. Workspace reads use OAuth configured outside the repositories. Google Sheets writes use the separate Sheets scope and the per-operation preview and confirmation.
 
 ## Validate The Vault
 

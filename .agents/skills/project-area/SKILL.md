@@ -14,7 +14,7 @@ I treat projects as finite efforts with an intended outcome or finish point. I k
 
 - `type: project`, a clear intention, status, priority, and one next action while active.
 - A due date only when a real deadline is known. Use a review date when paused.
-- A Drive resource note link and Connected Services table when those already exist.
+- One Drive folder resource note link. Keep location details in the central Locations Directory; do not add a duplicate Connected Services table.
 
 ## Life-Area Records
 
@@ -22,7 +22,7 @@ I treat areas as ongoing responsibilities. I keep each record focused on:
 
 - `type: area`, the ongoing responsibility, status, priority, and review date while active or paused.
 - A next action when a concrete action is known. Use due dates only for real deadlines.
-- A Drive resource note link and Connected Services table when those already exist.
+- One Drive folder resource note link. Keep location details in the central Locations Directory; do not add a duplicate Connected Services table.
 
 ## Boundaries
 
