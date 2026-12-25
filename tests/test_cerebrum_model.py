@@ -10,14 +10,14 @@ COMMAND = runpy.run_path(str(ROOT / "bin" / "cerebrum"))
 
 
 class CerebrumModelTests(unittest.TestCase):
+    @patch.dict(COMMAND["launch_workflow"].__globals__, {"project_settings": lambda *_: (ROOT, "test-model")})
     @patch.dict(COMMAND["launch_record_workflow"].__globals__,
                 {"resolve_record": lambda _: "Projects/Test/Test.md"})
     @patch("subprocess.run")
     @patch("shutil.which", return_value="/fake/codex")
     @patch("athena_mcp.safe_note", return_value=(Path("/vault/Projects/Test/Test.md"), "Projects/Test/Test.md"))
     def test_update_commands_use_configured_model(self, safe_note, which, run):
-        model = COMMAND["launch_workflow"].__globals__["project_settings"](
-            ROOT / "projects.toml", "cerebrum")[1]
+        model = "test-model"
         for launch, argument in ((COMMAND["launch_workflow"], "corvus"),
                                  (COMMAND["launch_record_workflow"], "test")):
             with self.subTest(argument=argument):
