@@ -12,6 +12,8 @@ Reusable skills and their scripts live in Athena. Skills are workflow guidance; 
 - [Archive](./archive/SKILL.md) - review Archive candidates with explicit confirmation.
 - [Corvus](./corvus/SKILL.md) - apply the communications follow-up protocol.
 - [Career Ops](./career-ops/SKILL.md) - external MIT job-search router used by Artemis; the full career-ops runtime is a separate setup requirement.
+- [Job Application Planning](./job-application-planning/SKILL.md) - verify a job URL, choose the application route, evaluate evidence through Career Ops, and plan role-specific tailoring.
+- [Artemis Workflow](./artemis-workflow/SKILL.md) - run verified job, company, and source checks with the Drive tracker and human-readable Artemis records.
 
 ## Writing Skills
 

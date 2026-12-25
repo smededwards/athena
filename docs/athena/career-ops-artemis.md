@@ -13,6 +13,10 @@ Artemis uses the upstream Career Ops skill as its workflow for finding and evalu
 
 Use Career Ops with Artemis's current job-search criteria and records. Review generated evaluations and drafts before using them. Career Ops is human-controlled and does not submit applications or send outreach on the user's behalf.
 
+When a job URL is added without a named mode, Athena's [Job Application Planning skill](../../.agents/skills/job-application-planning/SKILL.md) verifies the vacancy and application route, uses Career Ops for candidate-specific fit and evidence, and returns a role-specific tailoring plan. If profile onboarding is incomplete, vacancy research can proceed while personal fit and candidate claims remain pending.
+
+The [Artemis Workflow skill](../../.agents/skills/artemis-workflow/SKILL.md) and `artemis` CLI connect that process to the Drive workbook linked from the live Artemis record. The workbook tracks listings and company/source checks; human-readable decisions and application plans stay in Artemis.
+
 ## Runtime Requirement
 
 The skill router is installed in Athena and in global Codex skills. The full Career Ops 2.0.0 checkout is installed at `Athena/career-ops`, with npm dependencies and Playwright Chromium installed. `CAREER_OPS_ROOT` points to that checkout, and `CAREER_OPS_CLI=codex` identifies the active CLI. Athena's root `.gitignore` excludes the nested checkout; Career Ops's own ignore rules protect its user-layer data.
