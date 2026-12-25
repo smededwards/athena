@@ -27,6 +27,14 @@ jobs:
             **/*.md
             .github/**/*.md
 
+      - name: Set up Python for launcher checks
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Test project launcher
+        run: python3 -m unittest discover -s tests
+
       - name: Validate Conventional Commits and pull request labels
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

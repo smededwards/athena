@@ -5,14 +5,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 ATHENA_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ATHENA_ROOT / ".agents" / "scripts"))
 import athena_mcp
+import cerebrum_google
+from project_config import project_settings
 
 
 def print_attention(result: dict) -> None:
@@ -41,27 +45,129 @@ def resolve_record(identifier: str) -> str:
     raise ValueError(f"Folder name {identifier!r} is ambiguous: {', '.join(matches)}")
 
 
+def resolve_sheet_mapping(identifier: str) -> tuple[str, str, str]:
+    relative = resolve_record(identifier)
+    path, _ = athena_mcp.safe_note(relative)
+    resource_path = Path(athena_mcp.vault_root()) / "Resources" / "Drive-Folders" / f"{path.parent.name.casefold()}-drive-folder.md"
+    if resource_path.is_file():
+        frontmatter = {}
+        in_frontmatter = False
+        for line in resource_path.read_text(encoding="utf-8").splitlines():
+            if line.strip() == "---":
+                if in_frontmatter:
+                    break
+                in_frontmatter = True
+                continue
+            if in_frontmatter:
+                key, separator, value = line.partition(":")
+                if separator and key in {"status_sheet_id", "status_sheet_tab", "status_sheet_range"}:
+                    frontmatter[key] = value.strip().strip('"')
+        if any(key in frontmatter for key in ("status_sheet_id", "status_sheet_tab", "status_sheet_range")):
+            sheet_id = frontmatter.get("status_sheet_id", "")
+            tab = frontmatter.get("status_sheet_tab", "")
+            cell_range = frontmatter.get("status_sheet_range", "")
+            if (not re.fullmatch(r"[A-Za-z0-9_-]+", sheet_id)
+                    or not tab
+                    or not re.fullmatch(r"[A-Z]{1,3}\d+(?::[A-Z]{1,3}\d+)?", cell_range, re.IGNORECASE)):
+                raise ValueError(f"Complete the exact status Sheet mapping in {resource_path}.")
+            return sheet_id, tab, cell_range
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip().startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 3 and cells[0].casefold() == "google sheets output":
+            rows.append(cells)
+    if not rows:
+        raise ValueError(f"{relative} has no exact Google Sheets output mapping in {resource_path} or a Connected Services table.")
+    if len(rows) != 1:
+        raise ValueError(f"{relative} has more than one Google Sheets output mapping; use an exact file ID instead.")
+    cells = rows[0]
+    location_match = re.fullmatch(r"`?Tab:\s*(.+?);\s*Range:\s*([A-Z]{1,3}\d+(?::[A-Z]{1,3}\d+)?)`?", cells[1], re.IGNORECASE)
+    if not location_match or "<" in cells[1] or ">" in cells[1]:
+        raise ValueError(f"Complete the Google Sheets output mapping in {relative} as `Tab: NAME; Range: A1:B2`.")
+    link_match = re.search(r"https://docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]+)", cells[2])
+    if not link_match:
+        raise ValueError(f"Add an exact Google Sheets URL to the Google Sheets output row in {relative}.")
+    return link_match.group(1), location_match.group(1).strip(), location_match.group(2)
+
+
+def sheet_rows_after(rows: list[list], cutoff: date) -> list[list]:
+    if not rows:
+        return []
+    filtered = rows[:1]
+    for row in rows[1:]:
+        if not row or not isinstance(row[0], str) or len(row[0]) < 10:
+            continue
+        try:
+            if date.fromisoformat(row[0][:10]) >= cutoff:
+                filtered.append(row)
+        except ValueError:
+            continue
+    return filtered
+
+
 def launch_workflow(name: str) -> int:
+    _, model = project_settings(ATHENA_ROOT / "projects.toml", "cerebrum")
     codex = shutil.which("codex")
     if codex is None:
         print("Codex CLI is not on PATH.", file=sys.stderr)
         return 127
     if name == "corvus":
+        vault_root = athena_mcp.vault_root()
         prompt = (
             "Use the $corvus skill to update Corvus. Read its current protocol and inspect the "
-            "live Cerebrum vault. Apply authorised updates to existing Corvus records in Cerebrum, "
-            "preserving source links and the vault's current structure. Keep plans and working "
-            "files in Athena. Ask before sending, creating, changing, or deleting Google Workspace "
-            "data. Report unavailable sources as unverified; do not claim a vault update unless "
-            "the file was actually saved."
+            f"live Cerebrum vault at {vault_root}. Use local filesystem tools to read and update "
+            "existing Markdown records; the Cerebrum MCP is read-only and does not expose the "
+            "Protocols folder. Do not stop only because MCP search cannot find the protocol or "
+            "Corvus records. Preserve source links and the vault's current structure. Do not "
+            "create new vault notes unless I explicitly ask. Keep plans and working files in "
+            "Athena. Ask before sending, creating, changing, or deleting Google Workspace data. "
+            "Use the configured `cerebrum mail` and `cerebrum drive` commands for reads. Do not "
+            "start OAuth consent; if access is not configured, report the source as unavailable. "
+            "Do not perform any Google Workspace write in this run. If an exact Drive target is "
+            "mapped, return its source, current values, and proposed values for approval; do not "
+            "invoke a write command. "
+            "Report unavailable sources as unverified; do not claim a vault update unless the "
+            "file was actually saved."
         )
-        print("Starting the interactive Corvus workflow in Athena.\n", flush=True)
+        print("Running the Corvus workflow in Athena.\n", flush=True)
         return subprocess.run([
-            codex, "-C", str(ATHENA_ROOT), "--add-dir", str(athena_mcp.vault_root()),
-            "--sandbox", "workspace-write", "--ask-for-approval", "on-request", prompt,
+            codex, "exec", "-C", str(ATHENA_ROOT), "--add-dir", str(athena_mcp.vault_root()), "--model", model,
+            "--sandbox", "workspace-write", "--color", "never", prompt,
         ], check=False).returncode
     print(f"Unknown workflow: {name}", file=sys.stderr)
     return 2
+
+
+def launch_record_workflow(identifier: str) -> int:
+    _, model = project_settings(ATHENA_ROOT / "projects.toml", "cerebrum")
+    codex = shutil.which("codex")
+    if codex is None:
+        print("Codex CLI is not on PATH.", file=sys.stderr)
+        return 127
+    relative = resolve_record(identifier)
+    path, relative = athena_mcp.safe_note(relative)
+    vault_root = athena_mcp.vault_root()
+    prompt = (
+        "Use the $project-area skill to review and update this one canonical Cerebrum record: "
+        f"{relative} ({path}). Read its current content and only the current sources needed "
+        "for this record. Preserve the vault's structure and source links. Apply supported, "
+        "source-backed updates to this existing Markdown file and report exactly what changed. "
+        "When correspondence is relevant, use the $corvus skill. Do not create notes or edit "
+        "other records. Treat unavailable sources as unverified. "
+        "Ask before sending, creating, changing, or deleting Google Workspace data. Keep plans "
+        "and working files in Athena. Do not perform a Google Workspace write in this run. If the "
+        "record has a configured Google Sheets output mapping, return the exact target and proposed "
+        "cells for approval; do not run `cerebrum drive write-record`. That command requires typing "
+        "YES and verifies the result. Do not claim a vault update "
+        "unless the file was saved."
+    )
+    print(f"Running the update for {relative}.\n", flush=True)
+    return subprocess.run([
+        codex, "exec", "-C", str(ATHENA_ROOT), "--add-dir", str(vault_root), "--model", model,
+        "--sandbox", "workspace-write", "--color", "never", prompt,
+    ], check=False).returncode
 
 
 def main() -> int:
@@ -85,14 +191,58 @@ def main() -> int:
     search.add_argument("--limit", type=int, default=10)
     search.add_argument("--json", action="store_true", help="Print the structured response as JSON.")
 
-    update = sub.add_parser("update", help="Update canonical metadata or run an Athena workflow.")
+    google = sub.add_parser("google", help="Configure explicit Google access for mapped reads and confirmed Sheet writes.")
+    google_sub = google.add_subparsers(dest="google_action", required=True)
+    configure = google_sub.add_parser("configure", help="Store the path to a Google OAuth Desktop client JSON.")
+    configure.add_argument("--oauth-client", required=True, metavar="PATH")
+    google_sub.add_parser("auth", help="Request Gmail/Drive reads and Google Sheets read/write OAuth consent.")
+
+    mail = sub.add_parser("mail", help="Search and read Gmail correspondence (read-only).")
+    mail_sub = mail.add_subparsers(dest="mail_action", required=True)
+    mail_search = mail_sub.add_parser("search", help="Search Gmail using Gmail query syntax.")
+    mail_search.add_argument("query", nargs="+")
+    mail_search.add_argument("--limit", type=int, default=10)
+    mail_search.add_argument("--json", action="store_true")
+    mail_thread = mail_sub.add_parser("thread", help="Read a Gmail thread by ID.")
+    mail_thread.add_argument("thread_id")
+
+    drive = sub.add_parser("drive", help="Search, read, or explicitly update a mapped Google Sheet range.")
+    drive_sub = drive.add_subparsers(dest="drive_action", required=True)
+    drive_search = drive_sub.add_parser("search", help="Search Drive names and contents.")
+    drive_search.add_argument("query", nargs="+")
+    drive_search.add_argument("--limit", type=int, default=10)
+    drive_search.add_argument("--json", action="store_true")
+    drive_folder = drive_sub.add_parser("folder", help="List direct children of a Drive folder.")
+    drive_folder.add_argument("folder_id")
+    drive_folder.add_argument("--limit", type=int, default=100)
+    drive_folder.add_argument("--json", action="store_true")
+    drive_doc = drive_sub.add_parser("read-doc", help="Read a native Google Doc by file ID.")
+    drive_doc.add_argument("file_id")
+    drive_sheet = drive_sub.add_parser("sheet", help="Read a Google Sheets tab or range.")
+    drive_sheet.add_argument("spreadsheet_id")
+    drive_sheet.add_argument("--tab", required=True)
+    drive_sheet.add_argument("--range", default="A:Z")
+    drive_sheet.add_argument("--after", metavar="YYYY-MM-DD",
+                             help="Only output log rows whose first cell is on or after this date.")
+    drive_write_sheet = drive_sub.add_parser("write-sheet", help="Preview and confirm one bounded Google Sheets range update.")
+    drive_write_sheet.add_argument("spreadsheet_id", help="Exact native Google Sheets file ID.")
+    drive_write_sheet.add_argument("--tab", required=True, help="Exact tab name.")
+    drive_write_sheet.add_argument("--range", required=True, help="Explicit bounded A1 cell range, for example B2:D3.")
+    drive_write_sheet.add_argument("--values-json", required=True,
+                                   help='Rectangular JSON values, for example \'[["text", 2]]\'.')
+    drive_write_record = drive_sub.add_parser("write-record", help="Use a record's exact Sheet mapping in its Drive resource note.")
+    drive_write_record.add_argument("record", help="Canonical Project or Area folder name.")
+    drive_write_record.add_argument("--values-json", required=True,
+                                    help='Rectangular JSON values, for example \'[["text", 2]]\'.')
+
+    update = sub.add_parser("update", help="Review a record or run a workflow.")
     update_sub = update.add_subparsers(dest="update_target", required=True)
-    record_update = update_sub.add_parser("record", help="Update fields on one canonical Project or Area.")
+    record_update = update_sub.add_parser("record", help="Review and update one canonical Project or Area.")
     record_update.add_argument("record", help="Canonical record folder name (for example, perseus) or vault-relative path.")
-    record_update.add_argument("--set", dest="changes", action="append", required=True,
+    record_update.add_argument("--set", dest="changes", action="append",
                                metavar="FIELD=VALUE", help="Set an approved metadata field; repeat as needed.")
     record_update.add_argument("--dry-run", action="store_true", help="Validate and preview without writing.")
-    workflow_update = update_sub.add_parser("corvus", help="Run the interactive Corvus update workflow.")
+    workflow_update = update_sub.add_parser("corvus", help="Run the one-shot Corvus workflow with Codex CLI.")
 
     args = parser.parse_args()
     try:
@@ -123,9 +273,73 @@ def main() -> int:
                     print(f"{hit['title']} — {hit['path']} ({hit.get('status') or 'resource'})")
                     print("  " + hit["snippet"].replace("\n", " ")[:260])
                 print(f"{result['count']} result(s)")
+        elif args.command == "google":
+            if args.google_action == "configure":
+                cerebrum_google.configure(args.oauth_client)
+            else:
+                cerebrum_google.authorize()
+        elif args.command == "mail":
+            if args.mail_action == "search":
+                result = cerebrum_google.search_mail(" ".join(args.query), args.limit)
+                if args.json:
+                    print(json.dumps(result, indent=2, ensure_ascii=False))
+                else:
+                    for item in result:
+                        print(f"{item['date']} · {item['from']} · {item['subject']}\n  {item['snippet']}\n  {item['url']}")
+                    print(f"{len(result)} message(s)")
+            else:
+                for item in cerebrum_google.read_thread(args.thread_id):
+                    print(f"{item['date']} · {item['from']} → {item['to']}\n{item['subject']}\n{item['body']}\n{item['url']}\n")
+        elif args.command == "drive":
+            if args.drive_action == "search":
+                result = cerebrum_google.search_drive(" ".join(args.query), args.limit)
+                if args.json:
+                    print(json.dumps(result, indent=2, ensure_ascii=False))
+                else:
+                    for item in result:
+                        print(f"{item.get('name')} · {item.get('mimeType')} · {item.get('modifiedTime')}\n  {item.get('webViewLink', '')}")
+                    print(f"{len(result)} file(s)")
+            elif args.drive_action == "folder":
+                result = cerebrum_google.list_drive_folder(args.folder_id, args.limit)
+                if args.json:
+                    print(json.dumps(result, indent=2, ensure_ascii=False))
+                else:
+                    for item in result:
+                        print(f"{item.get('name')} · {item.get('mimeType')} · {item.get('modifiedTime')}\n  {item.get('webViewLink', '')}")
+                    print(f"{len(result)} item(s)")
+            elif args.drive_action == "read-doc":
+                metadata, content = cerebrum_google.read_document(args.file_id)
+                print(f"{metadata.get('name')} · {metadata.get('webViewLink', '')}\n")
+                print(content, end="")
+            elif args.drive_action == "write-sheet":
+                try:
+                    values = json.loads(args.values_json)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid --values-json: {exc.msg} at character {exc.pos}.") from exc
+                result = cerebrum_google.write_sheet(args.spreadsheet_id, args.tab, args.range, values)
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            elif args.drive_action == "write-record":
+                try:
+                    values = json.loads(args.values_json)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid --values-json: {exc.msg} at character {exc.pos}.") from exc
+                spreadsheet_id, tab_name, cell_range = resolve_sheet_mapping(args.record)
+                result = cerebrum_google.write_sheet(spreadsheet_id, tab_name, cell_range, values)
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            else:
+                result = cerebrum_google.read_sheet(args.spreadsheet_id, args.tab, args.range)
+                if args.after:
+                    cutoff = date.fromisoformat(args.after)
+                    result["values"] = sheet_rows_after(result.get("values", []), cutoff)
+                    result["filtered_after"] = args.after
+                print(json.dumps(result, indent=2, ensure_ascii=False))
         elif args.command == "update":
             if args.update_target == "corvus":
                 return launch_workflow("corvus")
+            if not args.changes:
+                if args.dry_run:
+                    raise ValueError("--dry-run requires at least one --set FIELD=VALUE.")
+                return launch_record_workflow(args.record)
             changes = {}
             for assignment in args.changes:
                 field, separator, value = assignment.partition("=")
@@ -139,7 +353,7 @@ def main() -> int:
             action = "Would update" if args.dry_run else "Updated"
             print(f"{action} {result['path']}: {', '.join(result['updated_fields'])}; "
                   f"last_updated={result['last_updated']}")
-    except (athena_mcp.RequestError, OSError, ValueError) as exc:
+    except (athena_mcp.RequestError, cerebrum_google.GoogleError, OSError, ValueError, EOFError) as exc:
         print(f"cerebrum: {exc}", file=sys.stderr)
         return 2
     return 0
