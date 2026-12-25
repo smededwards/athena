@@ -11,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,18 +41,17 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +74,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -133,6 +131,9 @@ class MainActivity : ComponentActivity() {
     private var healthReady by mutableStateOf(false)
     private var healthBackgroundAvailable by mutableStateOf(false)
     private var healthBackgroundReady by mutableStateOf(false)
+    private var dailyHealthBusy by mutableStateOf(false)
+    private var dailyHealthStatus by mutableStateOf("")
+    private var exerciseReady by mutableStateOf(false)
     private var pendingVaultAction by mutableStateOf<String?>(null)
 
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -198,6 +199,11 @@ class MainActivity : ComponentActivity() {
                     healthBackgroundReady = healthBackgroundReady,
                     captureBusy = captureBusy,
                     healthBusy = healthBusy,
+                    dailyHealthBusy = dailyHealthBusy,
+                    dailyHealthStatus = dailyHealthStatus,
+                    onCheckDailyHealth = ::checkDailyHealth,
+                    exerciseReady = exerciseReady,
+                    onAllowExercise = ::requestExercisePermission,
                     syncBusy = syncBusy,
                     pendingVaultAction = pendingVaultAction,
                     onSync = ::runWeeklySync,
@@ -249,12 +255,14 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             runCatching {
                 val granted = healthReader.grantedPermissions()
+                exerciseReady = HealthPermission.getReadPermission(ExerciseSessionRecord::class) in granted
                 healthReady = granted.containsAll(healthReader.requiredPermissions())
                 healthBackgroundAvailable = healthReader.backgroundReadAvailable()
                 healthBackgroundReady = healthBackgroundAvailable &&
                     HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND in granted
             }.onFailure {
                 healthReady = false
+                exerciseReady = false
                 healthBackgroundAvailable = false
                 healthBackgroundReady = false
             }
@@ -314,6 +322,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun requestExercisePermission() {
+        if (HealthConnectClient.getSdkStatus(this) != HealthConnectClient.SDK_AVAILABLE) {
+            dailyHealthStatus = "Health Connect is unavailable or needs an update."
+            return
+        }
+        healthPermissionLauncher.launch(setOf(HealthPermission.getReadPermission(ExerciseSessionRecord::class)))
+    }
+
     private fun runHealthCapture() {
         healthBusy = true
         toolsMessage = "Checking health data…"
@@ -348,7 +364,8 @@ class MainActivity : ComponentActivity() {
                 val local = LocalCaptureReader(this@MainActivity).read()
                 val health = readHealthForSync(this@MainActivity, background = false)
                 writeCaptureFiles(local)
-                SyncClient().postWeeklyCapture(local, health.capture) to health.warning
+                val result = SyncClient(this@MainActivity).postWeeklyCapture(local, health.capture)
+                result to listOfNotNull(health.warning, result.dailyWarning).joinToString("; ").ifBlank { null }
             }.onSuccess { (result, healthWarning) -> withContext(Dispatchers.Main) {
                 SyncRunLog(this@MainActivity).succeeded(result, healthWarning, "manual")
                 syncBusy = false
@@ -361,7 +378,7 @@ class MainActivity : ComponentActivity() {
                     }
                     "+${result.callsAdded} calls · +${result.smsAdded} texts · $healthLabel"
                 } else {
-                    "Phone data synced · Health unavailable"
+                    "+${result.callsAdded} calls · +${result.smsAdded} texts · $healthWarning"
                 }
             } }.onFailure { error -> withContext(Dispatchers.Main) {
                 SyncRunLog(this@MainActivity).failed(error, "manual")
@@ -369,6 +386,38 @@ class MainActivity : ComponentActivity() {
                 lastSynced = lastSyncedLabel()
                 statusMessage = "Sync failed. See History."
             } }
+        }
+    }
+
+    private fun checkDailyHealth() {
+        dailyHealthBusy = true
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                var stage = "initialisation"
+                try {
+                    val rows = kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                        DailyHealthReader(this@MainActivity).lastSevenDays(onStage = { stage = it })
+                    }
+                    if (rows == null) return@withContext "Health Connect timed out while reading $stage."
+                    (0 until rows.length()).joinToString("\n") { index ->
+                        val row = rows.getJSONObject(index)
+                        fun metric(key: String, unit: String): String =
+                            if (row.isNull(key)) "—" else "${row.optString(key)} $unit"
+                        val sleep = if (row.isNull("sleepSeconds")) "—" else "%.1f h".format(Locale.UK, row.optLong("sleepSeconds") / 3600.0)
+                        "${row.optString("date")} · ${metric("steps", "steps")} · $sleep sleep" +
+                            (if (row.optBoolean("sleepOverlap")) " (overlap)" else "") +
+                            "\nHeart rate: ${metric("averageHeartRateBpm", "bpm")} · Weight: ${metric("weightKg", "kg")}" +
+                            (if (!row.isNull("exerciseSeconds")) "\nExercise: ${row.optLong("exerciseSeconds") / 60} min" else "") +
+                            (row.optJSONArray("warnings")?.let { "\n${it.optString(0)}" } ?: "")
+                    }.ifBlank { "No device records found. Check Health Connect permissions and source apps." }
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    "Could not read $stage (${error.javaClass.simpleName}). Check permissions in Settings."
+                }
+            }
+            dailyHealthStatus = result
+            dailyHealthBusy = false
         }
     }
 
@@ -528,6 +577,11 @@ class MainActivity : ComponentActivity() {
         healthBackgroundReady: Boolean,
         captureBusy: Boolean,
         healthBusy: Boolean,
+        dailyHealthBusy: Boolean,
+        dailyHealthStatus: String,
+        onCheckDailyHealth: () -> Unit,
+        exerciseReady: Boolean,
+        onAllowExercise: () -> Unit,
         syncBusy: Boolean,
         pendingVaultAction: String?,
         onSync: () -> Unit,
@@ -542,7 +596,14 @@ class MainActivity : ComponentActivity() {
         onCancelVaultAction: () -> Unit,
         onConfirmVaultAction: (String) -> Unit,
     ) {
-        var selected by remember { mutableStateOf(0) }
+        var selected by remember { mutableStateOf(3) }
+        var healthDraftDirty by remember { mutableStateOf(false) }
+        var pendingNavigation by remember { mutableStateOf<Int?>(null) }
+        fun navigate(index: Int) {
+            if (healthDraftDirty && index != selected) pendingNavigation = index else selected = index
+        }
+        val screenScroll = rememberScrollState()
+        LaunchedEffect(selected) { screenScroll.scrollTo(0) }
         val snackbarHostState = remember { SnackbarHostState() }
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -551,11 +612,12 @@ class MainActivity : ComponentActivity() {
         ) { padding ->
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
                 val expanded = maxWidth >= 600.dp
-                val navItems = listOf("Sync", "Vault", "Settings")
-                val navIcons = listOf(R.drawable.ic_sync, R.drawable.ic_folder, null)
+                val navItems = listOf("Sync", "Vault", "Settings", "Health")
+                val navOrder = listOf(3, 0, 1, 2)
+                val navIcons = listOf(R.drawable.ic_sync, R.drawable.ic_folder, null, null)
                 val content: @Composable (Modifier) -> Unit = { contentModifier ->
                     Column(
-                        contentModifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        contentModifier.fillMaxSize().verticalScroll(screenScroll)
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
@@ -570,7 +632,12 @@ class MainActivity : ComponentActivity() {
                                 toolsMessage, phoneReady, healthReady, healthBackgroundAvailable,
                                 healthBackgroundReady, captureBusy, healthBusy,
                                 onRequestPhone, onCapturePhone, onRequestHealth, onCaptureHealth,
-                            ) { selected = 3 }
+                            ) { selected = 4 }
+                            3 -> HealthScreen(
+                                remember { HealthEntries(this@MainActivity) },
+                                onCheckDailyHealth, dailyHealthStatus, dailyHealthBusy, exerciseReady, onAllowExercise, screenScroll,
+                                onDraftChanged = { healthDraftDirty = it },
+                            )
                             else -> HistoryScreen(
                                 VaultSyncRunLog(this@MainActivity).history(),
                                 phoneHealthSyncErrors(),
@@ -581,14 +648,15 @@ class MainActivity : ComponentActivity() {
                 if (expanded) {
                     Row(Modifier.fillMaxSize()) {
                         NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-                            navItems.forEachIndexed { index, label ->
+                            navOrder.forEach { index ->
+                                val label = navItems[index]
                                 NavigationRailItem(
-                                    selected = if (index == 2) selected >= 2 else selected == index,
-                                    onClick = { selected = index },
+                                    selected = if (index == 2) selected == 2 || selected == 4 else selected == index,
+                                    onClick = { navigate(index) },
                                     icon = {
-                                        val tint = if (selected == index) LucianNavy else MaterialTheme.colorScheme.onSurfaceVariant
+                                        val tint = if (selected == index || index == 2 && selected == 4) LucianNavy else MaterialTheme.colorScheme.onSurfaceVariant
                                         val drawable = navIcons[index]
-                                        if (drawable == null) Icon(Icons.Default.Settings, contentDescription = null, tint = tint)
+                                        if (drawable == null) Icon(if (index == 3) Icons.Default.Favorite else Icons.Default.Settings, contentDescription = null, tint = tint)
                                         else Image(painterResource(drawable), contentDescription = null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tint))
                                     },
                                     label = { Text(label) },
@@ -607,21 +675,22 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize()) {
                         content(Modifier.weight(1f))
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                            navItems.forEachIndexed { index, label ->
-                                val itemSelected = if (index == 2) selected >= 2 else selected == index
+                            navOrder.forEach { index ->
+                                val label = navItems[index]
+                                val itemSelected = if (index == 2) selected == 2 || selected == 4 else selected == index
                                 val tint = if (itemSelected) LucianNavy else MaterialTheme.colorScheme.onSurfaceVariant
                                 Column(
                                     modifier = Modifier.weight(1f).height(80.dp)
                                         .padding(horizontal = 4.dp, vertical = 4.dp)
                                         .clip(RoundedCornerShape(24.dp))
                                         .background(if (itemSelected) LucianBlue else Color.Transparent)
-                                        .clickable { selected = index }
+                                        .clickable { navigate(index) }
                                         .padding(vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     val drawable = navIcons[index]
-                                    if (drawable == null) Icon(Icons.Default.Settings, contentDescription = null, tint = tint)
+                                    if (drawable == null) Icon(if (index == 3) Icons.Default.Favorite else Icons.Default.Settings, contentDescription = null, tint = tint)
                                     else Image(painterResource(drawable), contentDescription = null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(tint))
                                     Spacer(Modifier.size(4.dp))
                                     Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
@@ -631,6 +700,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        pendingNavigation?.let { destination ->
+            AlertDialog(
+                onDismissRequest = { pendingNavigation = null },
+                title = { Text("Discard Changes?") },
+                text = { Text("Your unsubmitted health check-in will be discarded.") },
+                confirmButton = { SolidButton(onClick = { healthDraftDirty = false; selected = destination; pendingNavigation = null }) { Text("Discard") } },
+                dismissButton = { SecondaryButton(onClick = { pendingNavigation = null }) { Text("Cancel") } },
+            )
         }
         if (pendingVaultAction != null) {
             AlertDialog(
@@ -647,8 +725,8 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 text = { Text("Updates this phone from GitHub. Replaces matching files and removes conflict copies.") },
-                confirmButton = { TextButton(onClick = { onConfirmVaultAction(pendingVaultAction) }) { Text("Continue") } },
-                dismissButton = { TextButton(onClick = onCancelVaultAction) { Text("Cancel") } },
+                confirmButton = { SecondaryButton(onClick = { onConfirmVaultAction(pendingVaultAction) }) { Text("Continue") } },
+                dismissButton = { SecondaryButton(onClick = onCancelVaultAction) { Text("Cancel") } },
             )
         }
     }
@@ -684,7 +762,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Text(lastSynced, style = MaterialTheme.typography.bodyMedium)
                 if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = onSync, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                SolidButton(onClick = onSync, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Image(
                         painterResource(R.drawable.ic_sync),
@@ -693,7 +771,7 @@ class MainActivity : ComponentActivity() {
                         colorFilter = ColorFilter.tint(LocalContentColor.current),
                     )
                     Spacer(Modifier.size(10.dp))
-                    Text(if (busy) "Syncing" else "Sync now")
+                    Text(if (busy) "Syncing" else "Sync Now")
                 }
             }
         }
@@ -741,10 +819,10 @@ class MainActivity : ComponentActivity() {
                     Text("Sync issue", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
                     Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (message.contains("folder", ignoreCase = true)) {
-                        Button(onClick = onChoose) { Text("Choose folder") }
+                        SolidButton(onClick = onChoose) { Text("Choose Folder") }
                     }
                     if (message.contains("token", ignoreCase = true)) {
-                        TextButton(onClick = { editingToken = true }) { Text("Edit GitHub token") }
+                        SecondaryButton(onClick = { editingToken = true }) { Text("Edit GitHub Token") }
                     }
                 }
             }
@@ -754,17 +832,16 @@ class MainActivity : ComponentActivity() {
                 Text(if (folderSelected) "Folder ready" else "Choose a folder", style = MaterialTheme.typography.titleMedium)
                 if (!isError && message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(lastVaultSync, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onChoose,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 ) {
-                    Text(if (folderSelected) "Change folder" else "Choose folder")
+                    Text(if (folderSelected) "Change Folder" else "Choose Folder")
                 }
                 if (hasSavedToken && !editingToken) {
                     Text("GitHub connected", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { editingToken = true }, enabled = !busy) { Text("Change token") }
+                    SecondaryButton(onClick = { editingToken = true }, enabled = !busy) { Text("Change Token") }
                 } else {
                     OutlinedTextField(
                         value = token,
@@ -775,10 +852,10 @@ class MainActivity : ComponentActivity() {
                         enabled = !busy,
                         visualTransformation = PasswordVisualTransformation(),
                     )
-                    Button(onClick = onSaveToken, enabled = token.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) {
-                        Text("Save token")
+                    SolidButton(onClick = onSaveToken, enabled = token.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth()) {
+                        Text("Save Token")
                     }
-                    if (hasSavedToken) TextButton(onClick = { onTokenChange(""); editingToken = false }, enabled = !busy) { Text("Cancel") }
+                    if (hasSavedToken) SecondaryButton(onClick = { onTokenChange(""); editingToken = false }, enabled = !busy) { Text("Cancel") }
                 }
                 if (busy) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -786,7 +863,7 @@ class MainActivity : ComponentActivity() {
                         Text(message, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Button(onClick = onPull, enabled = folderSelected && hasSavedToken && !busy, modifier = Modifier.fillMaxWidth()) {
+                SolidButton(onClick = onPull, enabled = folderSelected && hasSavedToken && !busy, modifier = Modifier.fillMaxWidth()) {
                     Image(
                         painterResource(R.drawable.ic_github),
                         contentDescription = null,
@@ -844,7 +921,7 @@ class MainActivity : ComponentActivity() {
                             Text("History", style = MaterialTheme.typography.titleSmall)
                             Text("Sync history", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        TextButton(onClick = onOpenHistory) { Text("View") }
+                        SecondaryButton(onClick = onOpenHistory) { Text("View") }
                     }
                 }
             }
@@ -861,7 +938,7 @@ class MainActivity : ComponentActivity() {
                     Text(title, style = MaterialTheme.typography.titleSmall)
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (onClick != null) TextButton(onClick = onClick) { Text(action) }
+                if (onClick != null) SecondaryButton(onClick = onClick) { Text(buttonTitle(action)) }
                 else CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
         }
