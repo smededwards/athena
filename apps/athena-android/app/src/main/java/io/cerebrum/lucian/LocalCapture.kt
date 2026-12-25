@@ -4,7 +4,9 @@ import android.content.Context
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.Telephony
+import android.telephony.PhoneNumberUtils
 import java.io.IOException
+import java.util.Locale
 
 data class LocalCapture(val calls: List<CallRecord>, val messages: List<MessageRecord>)
 
@@ -51,7 +53,7 @@ class LocalCaptureReader(private val context: Context) {
             val duration = cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION)
             while (cursor.moveToNext()) {
                 val phone = cursor.getString(number).orEmpty()
-                result += CallRecord(cursor.getLong(date), phone, names[normalise(phone)], cursor.getLong(duration), callDirection(cursor.getInt(type)))
+                result += CallRecord(cursor.getLong(date), phone, normalise(phone)?.let(names::get), cursor.getLong(duration), callDirection(cursor.getInt(type)))
             }
         }
         return result
@@ -69,24 +71,28 @@ class LocalCaptureReader(private val context: Context) {
             while (cursor.moveToNext()) {
                 val phone = cursor.getString(address).orEmpty()
                 val direction = messageDirection(cursor.getInt(type))
-                result += MessageRecord(cursor.getLong(date), phone, names[normalise(phone)], cursor.getString(body).orEmpty(), direction)
+                result += MessageRecord(cursor.getLong(date), phone, normalise(phone)?.let(names::get), cursor.getString(body).orEmpty(), direction)
             }
         }
         return result
     }
 
-    private fun contactNames(): Map<String, String> {
-        val names = mutableMapOf<String, String>()
+    private fun contactNames(): Map<String, String?> {
+        val names = mutableMapOf<String, MutableSet<String>>()
         val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
         context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, projection, null, null, null)?.use { cursor ->
             val number = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
             val name = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-            while (cursor.moveToNext()) names[normalise(cursor.getString(number).orEmpty())] = cursor.getString(name).orEmpty()
+            while (cursor.moveToNext()) {
+                val key = normalise(cursor.getString(number).orEmpty()) ?: continue
+                val label = cursor.getString(name).orEmpty()
+                if (label.isNotBlank()) names.getOrPut(key) { mutableSetOf() }.add(label)
+            }
         }
-        return names
+        return names.mapValues { (_, labels) -> labels.singleOrNull() }
     }
 
-    private fun normalise(value: String): String = value.filter(Char::isDigit).takeLast(10)
+    private fun normalise(value: String): String? = PhoneNumberUtils.formatNumberToE164(value, Locale.getDefault().country)
 
     private fun callDirection(type: Int): String = when (type) {
         CallLog.Calls.INCOMING_TYPE -> "Incoming"
