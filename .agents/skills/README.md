@@ -10,6 +10,7 @@ Reusable skills and their scripts live in Athena. Skills are workflow guidance; 
 - [Capture](./capture/SKILL.md) - classify supplied material for the current Cerebrum structure.
 - [Project and Area](./project-area/SKILL.md) - create or maintain canonical records.
 - [Reviews](./reviews/SKILL.md) - prepare lightweight reviews using the current records.
+- [Improve System](./improve-system/SKILL.md) - review session evidence and improve Athena skills and workflows.
 - [Archive](./archive/SKILL.md) - review Archive candidates with explicit confirmation.
 - [Corvus](./corvus/SKILL.md) - apply the communications follow-up protocol.
 - [Career Ops](./career-ops/SKILL.md) - external MIT job-search router used by Artemis; the full career-ops runtime is a separate setup requirement.
