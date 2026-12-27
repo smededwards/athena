@@ -34,7 +34,9 @@ class SyncClient(private val context: Context) {
             JSONObject().apply {
                 put("schemaVersion", 2)
                 put("daily", daily)
-                put("entries", JSONArray().apply { entries.pending().forEach { put(it) } })
+                put("entries", JSONArray().apply { entries.pending().filter {
+                    entries.supportsMoodHabits() || it.optString("kind") !in setOf("mood", "habit")
+                }.take(100).forEach { put(it) } })
             }
         } else null
         val connection = (URL(BuildConfig.LUCIAN_SYNC_ENDPOINT).openConnection() as HttpURLConnection).apply {
@@ -68,6 +70,9 @@ class SyncClient(private val context: Context) {
             }
             if (healthV2 != null) response.optJSONArray("acceptedHealthRecords")?.let(entries::acknowledge)
             entries.setSupportsSync(supportsV2)
+            entries.setSupportsMoodHabits(capabilities != null && (0 until capabilities.length()).any {
+                capabilities.optString(it) == "mood-habits-v1"
+            })
             SyncResult(
                 callsAdded = response.optJSONObject("calls")?.optInt("added", 0) ?: 0,
                 smsAdded = response.optJSONObject("sms")?.optInt("added", 0) ?: 0,

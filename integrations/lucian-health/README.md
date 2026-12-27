@@ -6,7 +6,7 @@ before returning the result, add
 
 ```javascript
 result.acceptedHealthRecords = syncHealthV2_(body.healthV2);
-result.capabilities = ['health-v2'];
+result.capabilities = healthCapabilities_();
 ```
 
 Deploy a new version of the existing web app deployment. Keep its URL and access
@@ -18,3 +18,5 @@ Record IDs and revisions make retries idempotent. Changed sheet rows are preserv
 on conflict and the corresponding phone revision remains pending for review.
 
 Run the synthetic checks with `node integrations/lucian-health/HealthV2.test.cjs`.
+
+Mood Check-In and Habit Log are created for the new record types. Keep the existing ADHD Check-In tab for historical records. Deploy the updated script and advertise mood-habits-v1 through healthCapabilities_() before the app sends the new records. Until then, the app retains them locally.

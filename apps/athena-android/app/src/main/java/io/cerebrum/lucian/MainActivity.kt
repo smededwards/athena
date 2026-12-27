@@ -104,6 +104,21 @@ private val LucianColors = darkColorScheme(
 )
 
 class MainActivity : ComponentActivity() {
+    private var requestedRoute by mutableStateOf<Pair<String, Long>?>(null)
+    private var activeRoute by mutableStateOf<Pair<String, Long>?>(null)
+    private fun handleCheckInIntent(intent: Intent) {
+        if (intent.action == "io.cerebrum.lucian.OPEN_CHECKIN") {
+            intent.getStringExtra("route")?.takeIf { it in setOf("checkin", "meds", "habits", "heart") }
+                ?.let { requestedRoute = it to System.nanoTime() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleCheckInIntent(intent)
+    }
+
     private var vaultUri: Uri? = null
     private val vaultSync by lazy { VaultGitSync(this) }
     private val tokenStore by lazy { VaultTokenStore(this) }
@@ -169,6 +184,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        handleCheckInIntent(intent)
         vaultUri = getPreferences(MODE_PRIVATE).getString("vault_uri", null)?.let(Uri::parse)
         hasSavedVaultToken = tokenStore.hasToken()
         lastVaultSync = VaultSyncRunLog(this).summary()
@@ -599,6 +615,14 @@ class MainActivity : ComponentActivity() {
         var selected by remember { mutableStateOf(3) }
         var healthDraftDirty by remember { mutableStateOf(false) }
         var pendingNavigation by remember { mutableStateOf<Int?>(null) }
+        var pendingRoute by remember { mutableStateOf<Pair<String, Long>?>(null) }
+        LaunchedEffect(requestedRoute) {
+            requestedRoute?.let {
+                if (healthDraftDirty) pendingRoute = it
+                else { selected = 3; activeRoute = it }
+                requestedRoute = null
+            }
+        }
         fun navigate(index: Int) {
             if (healthDraftDirty && index != selected) pendingNavigation = index else selected = index
         }
@@ -637,6 +661,7 @@ class MainActivity : ComponentActivity() {
                                 remember { HealthEntries(this@MainActivity) },
                                 onCheckDailyHealth, dailyHealthStatus, dailyHealthBusy, exerciseReady, onAllowExercise, screenScroll,
                                 onDraftChanged = { healthDraftDirty = it },
+                                route = activeRoute, onRouteHandled = { activeRoute = null },
                             )
                             else -> HistoryScreen(
                                 VaultSyncRunLog(this@MainActivity).history(),
@@ -700,6 +725,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        pendingRoute?.let { route ->
+            AlertDialog(onDismissRequest = { pendingRoute = null }, title = { Text("Discard Changes?") },
+                text = { Text("Your unsubmitted health check-in will be discarded.") },
+                confirmButton = { SolidButton(onClick = {
+                    healthDraftDirty = false
+                    selected = 3
+                    activeRoute = route
+                    pendingRoute = null
+                }) { Text("Discard") } },
+                dismissButton = { SecondaryButton(onClick = { pendingRoute = null }) { Text("Cancel") } })
         }
         pendingNavigation?.let { destination ->
             AlertDialog(

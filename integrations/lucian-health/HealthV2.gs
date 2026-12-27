@@ -18,6 +18,13 @@ function syncHealthV2_(payload) {
       ['Date', 'date'], ['Zone', 'zone'], ['Status', 'status'], ['Scale', 'ratingScale'],
       ['Focus', 'focus'], ['Starting Tasks', 'starting'], ['Staying on Task', 'distractibility'],
       ['Managing Energy', 'energy'], ['Managing Overwhelm', 'overwhelm']] },
+    { name: 'Mood Check-In', rows: payload.entries.filter(x => x && x.kind === 'mood'), fields: [
+      ['Date', 'date'], ['Zone', 'zone'], ['Status', 'status'], ['Scale', 'ratingScale'],
+      ['Mood', 'mood'], ['Focus', 'focus'], ['Starting Tasks', 'starting'],
+      ['Staying on Task', 'distractibility'], ['Managing Energy', 'energy'], ['Managing Overwhelm', 'overwhelm']] },
+    { name: 'Habit Log', rows: payload.entries.filter(x => x && x.kind === 'habit'), fields: [
+      ['Date', 'date'], ['Zone', 'zone'], ['Habit', 'habit'], ['Category', 'category'],
+      ['Frequency', 'frequency'], ['Status', 'status']] },
     { name: 'Dose Log', rows: payload.entries.filter(x => x && x.kind === 'dose'), fields: [
       ['Date', 'date'], ['Zone', 'zone'], ['Category', 'category'], ['Item', 'item'],
       ['Dose', 'dose'], ['Unit', 'unit'], ['Slot', 'slot'], ['Status', 'status'],
@@ -48,6 +55,12 @@ function syncHealthV2_(payload) {
                 : typeof record.revision !== 'string' || !record.revision || typeof record.updatedAt !== 'string') return;
       if (group.name === 'ADHD Check-In' && ['focus', 'starting', 'distractibility', 'energy', 'overwhelm']
           .some(k => record[k] != null && (!Number.isInteger(record[k]) || record[k] < 1 || record[k] > 5))) return;
+      if (group.name === 'Mood Check-In' && (record.ratingScale !== 'positive-v1' ||
+          !['recorded', 'skipped'].includes(record.status) ||
+          ['mood', 'focus', 'starting', 'distractibility', 'energy', 'overwhelm']
+            .some(k => record[k] != null && (!Number.isInteger(record[k]) || record[k] < 1 || record[k] > 5)))) return;
+      if (group.name === 'Habit Log' && (typeof record.habit !== 'string' || !record.habit.trim() ||
+          !['daily', 'weekly'].includes(record.frequency) || !['complete', 'incomplete'].includes(record.status))) return;
       if (group.name === 'Dose Log' && (!['medicine', 'supplement'].includes(record.category) ||
           !['taken', 'skipped', 'unknown', 'retracted'].includes(record.status))) return;
       const revision = daily ? record.capturedAt : record.revision;
@@ -97,3 +110,6 @@ function healthRowHash_(row) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(normalized))
     .map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('');
 }
+
+// Advertise this only after deploying this version of the connector.
+function healthCapabilities_() { return ['health-v2', 'mood-habits-v1']; }

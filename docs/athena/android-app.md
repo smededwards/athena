@@ -29,7 +29,7 @@ The Communications Log is linked from the Corvus protocol record in Cerebrum and
 
 ## Health screen
 
-Open **Health** to check daily Health Connect summaries, record or edit an ADHD
+Open **Health** to check daily Health Connect summaries, record or edit a mood
 check-in, log a medicine or supplement, and record heart symptoms. Grant the
 existing Health Connect permissions in **Settings** first. Exercise access is
 optional and can be requested from Health. A check-in can be skipped or saved
@@ -66,8 +66,16 @@ Medication checkboxes include a `slot` such as `morning`, `evening`, or
 The connector must apply that revision as a retraction before acknowledging it.
 Supplement checkboxes record an explicit confirmation without implying a schedule.
 
-ADHD check-ins now send `ratingScale: "positive-v1"`. Ratings run from 1
+Mood check-ins send `ratingScale: "positive-v1"`. Ratings run from 1
 (difficult) to 5 (easy), with unanswered values omitted. Older entries without
 this marker retain their original scale. Editing one converts the former
 negative-direction ratings for starting tasks, distractibility and overwhelm.
 Existing notes are retained when editing an older check-in.
+
+## Habits and Widget
+
+Open Health to record daily habits and weekly strength training. Habit changes are saved when you tap Save Habits. Weekly entries use the Monday of the current week.
+
+Use Add Home Screen Widget to pin Athena Check-Ins. Next cycles through the check-ins and Open launches the selected screen.
+
+Mood and habit records sync after the connector advertises mood-habits-v1. See the Lucian Health V2 README for deployment steps. Existing check-in records remain available on the phone and in the historical sheet.
