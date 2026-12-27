@@ -52,6 +52,12 @@ class HealthEntries(context: Context) {
 
     fun pending(): List<JSONObject> = all().filter { it.optString("revision") != it.optString("syncedRevision") }
 
+    fun supportsMoodHabits(): Boolean = prefs.getBoolean("mood_habits_v1", false)
+
+    fun setSupportsMoodHabits(supported: Boolean) {
+        check(prefs.edit().putBoolean("mood_habits_v1", supported).commit()) { "Could not save sync capability" }
+    }
+
     fun supportsSync(): Boolean = prefs.getBoolean("supports_v2", false)
 
     fun setSupportsSync(supported: Boolean) {

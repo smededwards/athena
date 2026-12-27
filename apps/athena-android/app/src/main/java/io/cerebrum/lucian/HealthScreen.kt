@@ -36,7 +36,10 @@ import java.time.ZoneId
 fun HealthScreen(
     store: HealthEntries, onCheckDevice: () -> Unit, deviceStatus: String, deviceBusy: Boolean,
     exerciseReady: Boolean, onAllowExercise: () -> Unit, scroll: ScrollState, onDraftChanged: (Boolean) -> Unit,
+    route: Pair<String, Long>?, onRouteHandled: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var widgetMessage by remember { mutableStateOf("") }
     var version by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<JSONObject?>(null) }
     var kind by remember { mutableStateOf("") }
@@ -45,10 +48,26 @@ fun HealthScreen(
     LaunchedEffect(kind) { scroll.scrollTo(0) }
     BackHandler(enabled = kind.isNotEmpty()) { kind = ""; editing = null; version++ }
 
+    LaunchedEffect(route) {
+        if (route != null) {
+            val target = route.first
+            if (target in setOf("checkin", "meds", "habits", "heart")) {
+                editing = if (target == "checkin") entries.find { it.optString("id") == HealthEntries.checkInId(LocalDate.now()) } else null
+                saveError = ""
+                kind = target
+            }
+            onRouteHandled()
+        }
+    }
+
     fun open(type: String, existing: JSONObject? = null) {
         saveError = ""
         editing = existing
         kind = type
+    }
+    if (kind == "habits") {
+        HabitCheckIn(store, onBack = { kind = ""; version++ }, onDraftChanged = onDraftChanged)
+        return
     }
     if (kind == "meds") {
         MedicationCheckIn(LocalContext.current, store, onBack = { kind = ""; version++ }, onDraftChanged = onDraftChanged)
@@ -63,7 +82,7 @@ fun HealthScreen(
     }
     fun closeEditor() { kind = ""; editing = null; saveError = "" }
     if (kind == "checkin") {
-        AdhdCheckIn(editing, onBack = ::closeEditor, onSave = ::saveEntry, onDraftChanged = onDraftChanged)
+        MoodCheckIn(editing, onBack = ::closeEditor, onSave = ::saveEntry, onDraftChanged = onDraftChanged)
         if (saveError.isNotEmpty()) Text(saveError, color = MaterialTheme.colorScheme.error)
         return
     }
@@ -88,9 +107,19 @@ fun HealthScreen(
             SolidButton(onClick = {
                 val existing = entries.find { it.optString("id") == HealthEntries.checkInId(today) }
                 open("checkin", existing)
-            }, modifier = Modifier.fillMaxWidth()) { Text("Today's ADHD Check-In") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Today's Mood Check-In") }
             SecondaryButton(onClick = { open("meds") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Check-In") }
+            SecondaryButton(onClick = { open("habits") }, modifier = Modifier.fillMaxWidth()) { Text("Habit Check-In") }
             SecondaryButton(onClick = { open("heart") }, modifier = Modifier.fillMaxWidth()) { Text("Log Heart Symptoms") }
+            SecondaryButton(onClick = {
+                val manager = android.appwidget.AppWidgetManager.getInstance(context)
+                widgetMessage = if (android.os.Build.VERSION.SDK_INT >= 26 && manager.isRequestPinAppWidgetSupported) {
+                    val requested = manager.requestPinAppWidget(android.content.ComponentName(context, CheckInWidget::class.java), null, null)
+                    if (requested) "Confirm the widget on your home screen." else "Could not request the widget."
+                } else "Add Athena Check-Ins from your launcher’s widget picker."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Add Home Screen Widget") }
+            if (widgetMessage.isNotEmpty()) Text(widgetMessage, style = MaterialTheme.typography.bodySmall)
+            if (!store.supportsMoodHabits()) Text("Mood and habit entries remain on this phone until the updated connector is enabled.", style = MaterialTheme.typography.bodySmall)
             if (!store.supportsSync()) Text("New logs remain on this phone until the connector supports health sync.", style = MaterialTheme.typography.bodySmall)
         }
     }

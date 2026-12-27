@@ -15,7 +15,8 @@ import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-internal val adhdRatings = listOf(
+internal val moodRatings = listOf(
+    "mood" to "Mood",
     "focus" to "Focus",
     "starting" to "Starting Tasks",
     "distractibility" to "Staying on Task",
@@ -31,10 +32,10 @@ internal fun positiveRating(key: String, value: Int, scale: String): Int =
 private val ratingLabels = listOf("Not Answered", "Difficult", "Hard", "Okay", "Manageable", "Easy")
 
 @Composable
-fun AdhdCheckIn(existing: JSONObject?, onBack: () -> Unit, onSave: (JSONObject) -> Unit, onDraftChanged: (Boolean) -> Unit) {
+fun MoodCheckIn(existing: JSONObject?, onBack: () -> Unit, onSave: (JSONObject) -> Unit, onDraftChanged: (Boolean) -> Unit) {
     val date = existing?.optString("date")?.takeIf { it.isNotBlank() } ?: LocalDate.now().toString()
     val initial = remember {
-        adhdRatings.associate { (key, _) ->
+        moodRatings.associate { (key, _) ->
             key to positiveRating(key, existing?.optInt(key) ?: 0, existing?.optString("ratingScale") ?: "")
         }
     }
@@ -44,10 +45,10 @@ fun AdhdCheckIn(existing: JSONObject?, onBack: () -> Unit, onSave: (JSONObject) 
     TrackHealthDraft(dirty, onDraftChanged)
     BackHandler(enabled = dirty) { discard = true }
     PageBack { if (dirty) discard = true else onBack() }
-    Text("ADHD Check-In", style = MaterialTheme.typography.headlineSmall)
+    Text("Mood Check-In", style = MaterialTheme.typography.headlineSmall)
     Text(date, style = MaterialTheme.typography.bodySmall)
     Text("0 = Not Answered · 1 = Difficult · 5 = Easy")
-    adhdRatings.forEach { (key, label) ->
+    moodRatings.forEach { (key, label) ->
         val value = scores[key] ?: 0
         Text("$label · $value — ${ratingLabels[value]}", style = MaterialTheme.typography.titleMedium)
         Slider(
@@ -66,13 +67,13 @@ fun AdhdCheckIn(existing: JSONObject?, onBack: () -> Unit, onSave: (JSONObject) 
         val entry = existing?.let { JSONObject(it.toString()) } ?: JSONObject()
         entry.apply {
             put("schemaVersion", 2)
-            put("kind", "checkin")
+            put("kind", "mood")
             put("id", existing?.optString("id")?.takeIf { it.isNotBlank() } ?: HealthEntries.checkInId(LocalDate.parse(date)))
             put("date", date)
             put("zone", java.time.ZoneId.systemDefault().id)
             put("ratingScale", "positive-v1")
             put("status", if (scores.values.any { it > 0 }) "recorded" else "skipped")
-            adhdRatings.forEach { (key, _) ->
+            moodRatings.forEach { (key, _) ->
                 val value = scores[key] ?: 0
                 if (value == 0) remove(key) else put(key, value)
             }

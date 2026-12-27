@@ -22,6 +22,12 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Athena">
+        <receiver android:name=".CheckInWidget" android:exported="false" android:label="Athena Check-Ins">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/checkin_widget_info" />
+        </receiver>
         <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Athena.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
