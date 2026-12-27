@@ -34,6 +34,8 @@
 - I keep skills AI-agnostic where practical and exclude credentials and private personal records.
 - When I adapt an external skill, I record its source and license.
 
+- For recurring session learning, use `.agents/skills/improve-system/SKILL.md` and record general outcomes in `docs/athena/session-learning.md`.
+
 ## Development Principles
 
 - I use KISS: choose the simplest clear solution that fully meets the requirement.
