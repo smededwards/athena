@@ -5,6 +5,7 @@ Reusable skills and their scripts live in Athena. Skills are workflow guidance; 
 ## Core Skills
 
 - [Cerebrum Attention](./cerebrum-attention/SKILL.md) - summarize active and paused canonical Project/Area records.
+- [Cerebrum Recovery](./cerebrum-recovery/SKILL.md) - compare a supplied historical archive with the live vault and propose scoped recovery.
 - [Cerebrum Reading](./cerebrum-reading/SKILL.md) - search and read canonical records and Drive resource notes.
 - [Capture](./capture/SKILL.md) - classify supplied material for the current Cerebrum structure.
 - [Project and Area](./project-area/SKILL.md) - create or maintain canonical records.
