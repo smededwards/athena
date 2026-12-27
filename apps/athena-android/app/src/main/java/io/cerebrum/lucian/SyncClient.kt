@@ -69,6 +69,9 @@ class SyncClient(private val context: Context) {
                 capabilities.optString(it) == "health-v2"
             }
             if (healthV2 != null) response.optJSONArray("acceptedHealthRecords")?.let(entries::acknowledge)
+            FollowUps.setSupported(context, capabilities != null && (0 until capabilities.length()).any {
+                capabilities.optString(it) == "followups-v1"
+            })
             entries.setSupportsSync(supportsV2)
             entries.setSupportsMoodHabits(capabilities != null && (0 until capabilities.length()).any {
                 capabilities.optString(it) == "mood-habits-v1"

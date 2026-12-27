@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleCheckInIntent(intent: Intent) {
         if (intent.action == "io.cerebrum.lucian.OPEN_CHECKIN") {
-            intent.getStringExtra("route")?.takeIf { it in setOf("checkin", "meds", "habits", "heart") }
+            intent.getStringExtra("route")?.takeIf { it in setOf("checkin", "meds", "habits", "heart", "followups") }
                 ?.let { requestedRoute = it to System.nanoTime() }
         }
     }
@@ -204,6 +204,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleCheckInIntent(intent)
         MedicationReminders.schedule(this)
+        FollowUps.schedule(this)
         vaultUri = getPreferences(MODE_PRIVATE).getString("vault_uri", null)?.let(Uri::parse)
         hasSavedVaultToken = tokenStore.hasToken()
         lastVaultSync = VaultSyncRunLog(this).summary()

@@ -83,3 +83,41 @@ Mood and habit records sync after the connector advertises mood-habits-v1. See t
 ## Medication Reminders
 
 Medication Reminders lets you edit names, times and enabled status on the phone. Enable Notifications requests notification permission and, where needed, exact alarm access. Without exact alarm access Android can delay reminders. Alarms are rescheduled after reboot and clock or time zone changes. A reminder never marks a dose as taken.
+
+## Gentle Follow-Ups
+
+Open **Health → Gentle Follow-Ups** for the latest private suggestion and its
+sheet link. **Send Test Notification** posts a generic notification immediately.
+It does not read the sheet, contact anyone or change a check-in.
+
+WorkManager requests a check around 10am local time. Philotes runs on alternate
+calendar days from the configured start date. Android may delay background work.
+Clock and time-zone changes and reboot reschedule the work. A failed source
+read produces no suggestion. Lock-screen notifications use a private visibility setting.
+The app retains the last suggested name privately to avoid repeating it when
+alternatives exist. Unknown contact dates carry no overdue claim.
+
+The connector must explicitly advertise `followups-v1` in the existing sync
+response before the app requests follow-ups. See
+[connector setup](../../integrations/lucian-health/README.md). Until enabled,
+no sheet reminders are sent. Corvus is currently unavailable because the phone
+has no authorised source that confirms which messages need a reply. Phone
+call/SMS capture and unread Gmail status cannot establish that. Consequently
+Philotes cannot exclude people with outstanding replies unless that source is
+provided. No message or sheet is changed.
+
+### Pixel and watch check
+
+1. Open **Health → Gentle Follow-Ups → Send Test Notification** and allow
+   notifications if prompted.
+2. Confirm the notification contains only generic text. Tap it and confirm it
+   opens Gentle Follow-Ups.
+3. In Android settings, open **Apps → Athena → Notifications → Gentle follow-ups**.
+   Check that the channel is enabled and its vibration and lock-screen settings
+   match your preferences.
+4. In the watch companion app, enable Athena notification mirroring and check
+   the watch's notification and vibration settings. Send another test with the
+   phone locked if your watch only mirrors while it is locked.
+5. Once the connector is enabled, confirm the next eligible 10am check opens
+   the source sheet from the app. Background delivery can be delayed by battery
+   restrictions.
