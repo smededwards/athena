@@ -106,6 +106,24 @@ private val LucianColors = darkColorScheme(
 class MainActivity : ComponentActivity() {
     private var requestedRoute by mutableStateOf<Pair<String, Long>?>(null)
     private var activeRoute by mutableStateOf<Pair<String, Long>?>(null)
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) requestExactAlarms()
+    }
+
+    private fun requestExactAlarms() {
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !MedicationReminders.exactAvailable(this)) {
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.parse("package:$packageName")))
+        } else MedicationReminders.schedule(this)
+    }
+
+    private fun enableReminders() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else requestExactAlarms()
+    }
+
     private fun handleCheckInIntent(intent: Intent) {
         if (intent.action == "io.cerebrum.lucian.OPEN_CHECKIN") {
             intent.getStringExtra("route")?.takeIf { it in setOf("checkin", "meds", "habits", "heart") }
@@ -185,6 +203,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         handleCheckInIntent(intent)
+        MedicationReminders.schedule(this)
         vaultUri = getPreferences(MODE_PRIVATE).getString("vault_uri", null)?.let(Uri::parse)
         hasSavedVaultToken = tokenStore.hasToken()
         lastVaultSync = VaultSyncRunLog(this).summary()
@@ -243,6 +262,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        MedicationReminders.schedule(this)
         refreshState()
         refreshVaultAccess()
     }
@@ -662,6 +682,7 @@ class MainActivity : ComponentActivity() {
                                 onCheckDailyHealth, dailyHealthStatus, dailyHealthBusy, exerciseReady, onAllowExercise, screenScroll,
                                 onDraftChanged = { healthDraftDirty = it },
                                 route = activeRoute, onRouteHandled = { activeRoute = null },
+                                onEnableReminders = ::enableReminders,
                             )
                             else -> HistoryScreen(
                                 VaultSyncRunLog(this@MainActivity).history(),
