@@ -36,7 +36,7 @@ import java.time.ZoneId
 fun HealthScreen(
     store: HealthEntries, onCheckDevice: () -> Unit, deviceStatus: String, deviceBusy: Boolean,
     exerciseReady: Boolean, onAllowExercise: () -> Unit, scroll: ScrollState, onDraftChanged: (Boolean) -> Unit,
-    route: Pair<String, Long>?, onRouteHandled: () -> Unit,
+    route: Pair<String, Long>?, onRouteHandled: () -> Unit, onEnableReminders: () -> Unit,
 ) {
     val context = LocalContext.current
     var widgetMessage by remember { mutableStateOf("") }
@@ -64,6 +64,11 @@ fun HealthScreen(
         saveError = ""
         editing = existing
         kind = type
+    }
+    if (kind == "reminders") {
+        PageBack { kind = "" }
+        ReminderSettings(LocalContext.current, onEnableReminders)
+        return
     }
     if (kind == "habits") {
         HabitCheckIn(store, onBack = { kind = ""; version++ }, onDraftChanged = onDraftChanged)
@@ -110,6 +115,7 @@ fun HealthScreen(
             }, modifier = Modifier.fillMaxWidth()) { Text("Today's Mood Check-In") }
             SecondaryButton(onClick = { open("meds") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Check-In") }
             SecondaryButton(onClick = { open("habits") }, modifier = Modifier.fillMaxWidth()) { Text("Habit Check-In") }
+            SecondaryButton(onClick = { open("reminders") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Reminders") }
             SecondaryButton(onClick = { open("heart") }, modifier = Modifier.fillMaxWidth()) { Text("Log Heart Symptoms") }
             SecondaryButton(onClick = {
                 val manager = android.appwidget.AppWidgetManager.getInstance(context)

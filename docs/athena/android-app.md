@@ -79,3 +79,7 @@ Open Health to record daily habits and weekly strength training. Habit changes a
 Use Add Home Screen Widget to pin Athena Check-Ins. Next cycles through the check-ins and Open launches the selected screen.
 
 Mood and habit records sync after the connector advertises mood-habits-v1. See the Lucian Health V2 README for deployment steps. Existing check-in records remain available on the phone and in the historical sheet.
+
+## Medication Reminders
+
+Medication Reminders lets you edit names, times and enabled status on the phone. Enable Notifications requests notification permission and, where needed, exact alarm access. Without exact alarm access Android can delay reminders. Alarms are rescheduled after reboot and clock or time zone changes. A reminder never marks a dose as taken.
