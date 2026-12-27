@@ -122,7 +122,7 @@ def main() -> int:
         record_type = fields.get("type", "").casefold()
         canonical_location = (bool(fields) and len(relative.parts) >= 3
                               and relative.parts[0].casefold() in {"projects", "areas"}
-                              and path.stem == path.parent.name)
+                              and path.stem == path.parent.name and record_type != "index")
         if canonical_location or record_type in {"project", "area"}:
             if path.stem != path.parent.name:
                 report(path, "canonical record filename must match its folder")
