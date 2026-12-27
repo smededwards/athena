@@ -51,7 +51,7 @@ fun HealthScreen(
     LaunchedEffect(route) {
         if (route != null) {
             val target = route.first
-            if (target in setOf("checkin", "meds", "habits", "heart")) {
+            if (target in setOf("checkin", "meds", "habits", "heart", "followups")) {
                 editing = if (target == "checkin") entries.find { it.optString("id") == HealthEntries.checkInId(LocalDate.now()) } else null
                 saveError = ""
                 kind = target
@@ -68,6 +68,11 @@ fun HealthScreen(
     if (kind == "reminders") {
         PageBack { kind = "" }
         ReminderSettings(LocalContext.current, onEnableReminders)
+        return
+    }
+    if (kind == "followups") {
+        PageBack { kind = "" }
+        FollowUpsScreen()
         return
     }
     if (kind == "habits") {
@@ -116,6 +121,7 @@ fun HealthScreen(
             SecondaryButton(onClick = { open("meds") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Check-In") }
             SecondaryButton(onClick = { open("habits") }, modifier = Modifier.fillMaxWidth()) { Text("Habit Check-In") }
             SecondaryButton(onClick = { open("reminders") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Reminders") }
+            SecondaryButton(onClick = { open("followups") }, modifier = Modifier.fillMaxWidth()) { Text("Gentle Follow-Ups") }
             SecondaryButton(onClick = { open("heart") }, modifier = Modifier.fillMaxWidth()) { Text("Log Heart Symptoms") }
             SecondaryButton(onClick = {
                 val manager = android.appwidget.AppWidgetManager.getInstance(context)
