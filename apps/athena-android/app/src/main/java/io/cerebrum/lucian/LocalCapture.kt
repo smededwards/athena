@@ -7,63 +7,86 @@ import android.provider.Telephony
 import android.telephony.PhoneNumberUtils
 import java.io.IOException
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 data class LocalCapture(val calls: List<CallRecord>, val messages: List<MessageRecord>)
 
 data class CallRecord(
+    val recordId: String,
     val occurredAt: Long,
     val number: String,
     val contactName: String?,
     val durationSeconds: Long,
     val direction: String,
 ) {
-    val recordId: String
-        get() = listOf(occurredAt, number, durationSeconds, direction).joinToString("|")
+    val legacyRecordId: String get() = listOf(occurredAt, number, durationSeconds, direction).joinToString("|")
 }
 
 data class MessageRecord(
+    val recordId: String,
     val occurredAt: Long,
     val address: String,
     val contactName: String?,
     val body: String,
     val direction: String,
 ) {
-    val recordId: String
-        get() = listOf(occurredAt, address, direction, body).joinToString("|")
+    val legacyRecordId: String get() = listOf(occurredAt, address, direction, body).joinToString("|")
 }
 
 class LocalCaptureReader(private val context: Context) {
-    fun read(): LocalCapture = LocalCapture(readCalls(), readMessages())
+    private val sourceId: String by lazy {
+        synchronized(LocalCaptureReader::class.java) {
+            val prefs = context.getSharedPreferences("capture_source", Context.MODE_PRIVATE)
+            prefs.getString("id", null) ?: UUID.randomUUID().toString().also {
+                check(prefs.edit().putString("id", it).commit()) { "Could not save capture source ID" }
+            }
+        }
+    }
 
-    private fun readCalls(): List<CallRecord> {
+    fun readRecent(): LocalCapture {
+        val now = System.currentTimeMillis()
+        val lastSuccess = context.getSharedPreferences("sync_state", Context.MODE_PRIVATE).getLong("last_synced_at", 0)
+        val start = now - TimeUnit.DAYS.toMillis(7)
+        val since = if (lastSuccess in 1..now) minOf(start, lastSuccess - TimeUnit.DAYS.toMillis(1)) else start
+        return read(since)
+    }
+    fun read(since: Long? = null): LocalCapture = LocalCapture(readCalls(since), readMessages(since))
+
+    private fun readCalls(since: Long?): List<CallRecord> {
         val names = contactNames()
         val result = mutableListOf<CallRecord>()
-        val projection = arrayOf(CallLog.Calls.DATE, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DURATION)
+        val projection = arrayOf(CallLog.Calls._ID, CallLog.Calls.DATE, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DURATION)
         val cursor = context.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
             projection,
-            null,
-            null,
+            since?.let { "${CallLog.Calls.DATE} >= ?" },
+            since?.let { arrayOf(it.toString()) },
             "${CallLog.Calls.DATE} DESC",
         ) ?: throw IOException("Call log provider returned no cursor")
         cursor.use {
             val date = cursor.getColumnIndexOrThrow(CallLog.Calls.DATE)
+            val id = cursor.getColumnIndexOrThrow(CallLog.Calls._ID)
             val number = cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)
             val type = cursor.getColumnIndexOrThrow(CallLog.Calls.TYPE)
             val duration = cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION)
             while (cursor.moveToNext()) {
                 val phone = cursor.getString(number).orEmpty()
-                result += CallRecord(cursor.getLong(date), phone, normalise(phone)?.let(names::get), cursor.getLong(duration), callDirection(cursor.getInt(type)))
+                result += CallRecord("call:$sourceId:${cursor.getLong(id)}", cursor.getLong(date), phone, normalise(phone)?.let(names::get), cursor.getLong(duration), callDirection(cursor.getInt(type)))
             }
         }
         return result
     }
 
-    private fun readMessages(): List<MessageRecord> {
+    private fun readMessages(since: Long?): List<MessageRecord> {
         val names = contactNames()
         val result = mutableListOf<MessageRecord>()
-        val projection = arrayOf(Telephony.Sms.DATE, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.TYPE)
-        context.contentResolver.query(Telephony.Sms.CONTENT_URI, projection, null, null, "${Telephony.Sms.DATE} DESC")?.use { cursor ->
+        val projection = arrayOf(Telephony.Sms._ID, Telephony.Sms.DATE, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.TYPE)
+        val cursor = context.contentResolver.query(Telephony.Sms.CONTENT_URI, projection,
+            since?.let { "${Telephony.Sms.DATE} >= ?" }, since?.let { arrayOf(it.toString()) }, "${Telephony.Sms.DATE} DESC")
+            ?: throw IOException("SMS provider returned no cursor")
+        cursor.use {
+            val id = cursor.getColumnIndexOrThrow(Telephony.Sms._ID)
             val date = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
             val address = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
             val body = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
@@ -71,7 +94,7 @@ class LocalCaptureReader(private val context: Context) {
             while (cursor.moveToNext()) {
                 val phone = cursor.getString(address).orEmpty()
                 val direction = messageDirection(cursor.getInt(type))
-                result += MessageRecord(cursor.getLong(date), phone, normalise(phone)?.let(names::get), cursor.getString(body).orEmpty(), direction)
+                result += MessageRecord("sms:$sourceId:${cursor.getLong(id)}", cursor.getLong(date), phone, normalise(phone)?.let(names::get), cursor.getString(body).orEmpty(), direction)
             }
         }
         return result

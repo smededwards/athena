@@ -1,5 +1,16 @@
 # Lucian Health V2
 
+## Phone capture identifiers
+
+Routine phone sync now reads seven days of calls and texts, or extends the
+window to the last successful sync after an outage. The app keeps using the
+legacy record IDs until the connector advertises `capture-ids-v1`.
+
+Before advertising that capability, update the deployed connector to accept
+the new device-scoped provider IDs and reconcile existing rows with their
+legacy IDs. Verify a repeated sync creates no duplicates. The connector
+implementation lives outside this repository.
+
 Add HealthV2.gs to the existing Lucian Connector Apps Script project. The project
 must define HEALTH_SPREADSHEET_ID. Inside the authenticated, locked doPost handler,
 before returning the result, add
