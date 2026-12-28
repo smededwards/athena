@@ -8,10 +8,10 @@ Use this skill when the user requests a weekly, 15-day sprint, or 90-day review 
 
 ## Weekly Review
 
-I produce four outputs:
+I follow the weekly checklist in the canonical review record. I produce four outputs:
 
 1. Review active and paused canonical Project and Area records and their next actions, due dates, and review dates.
-2. Summarise progress and friction from supplied or authorised source material.
+2. Summarise progress and friction from supplied or authorised source material. For recurring workflows, identify evidence-backed lessons and propose a dated note in the owning record with the source and adjustment to try. Skip entries with no new lesson.
 3. Identify priorities and propose changes to canonical records.
 4. Apply record changes only when the user asks for them.
 

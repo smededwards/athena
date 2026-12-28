@@ -33,8 +33,7 @@
 - I document purpose, trigger, inputs, steps, safety boundaries and expected output.
 - I keep skills AI-agnostic where practical and exclude credentials and private personal records.
 - When I adapt an external skill, I record its source and license.
-
-- For recurring session learning, use `.agents/skills/improve-system/SKILL.md` and record general outcomes in `docs/athena/session-learning.md`.
+- For recurring session learning, use `.agents/skills/improve-system/SKILL.md` and record outcomes in `docs/athena/session-learning.md`.
 
 ## Development Principles
 
@@ -46,6 +45,9 @@
 - I validate inputs at trust boundaries, preserve error handling that prevents data loss, and make failures visible and actionable.
 - I define observable success criteria before implementation. For code changes, I run the narrowest relevant tests and checks, then the required CI before merge.
 - I review the finished change against these principles before handoff.
+- For device integrations, I distinguish delivery from the observed hardware result and identify any remaining user verification.
+- When the user requests a handover or draft, I deliver it in the requested form and preserve the requested delivery channel.
+- For data backfills, I compare the source and destination over the requested range and report any gaps or records I could not verify.
 
 ## Implementation Review
 
