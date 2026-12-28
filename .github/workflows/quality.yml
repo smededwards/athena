@@ -35,6 +35,34 @@ jobs:
       - name: Test project launcher
         run: python3 -m unittest discover -s tests
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test Apps Script adapters
+        run: |
+          node integrations/lucian-health/HealthV2.test.cjs
+          node integrations/lucian-health/FollowUps.test.cjs
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Test and build Android
+        working-directory: apps/athena-android
+        run: |
+          printf '%s\n' 'lucian.sync.endpoint=https://example.invalid/sync' 'lucian.sync.token=synthetic-ci-token' > local.properties
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug --console=plain
+
       - name: Validate Conventional Commits and pull request labels
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
