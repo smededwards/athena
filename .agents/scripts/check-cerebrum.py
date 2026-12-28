@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -96,10 +97,45 @@ def resolve_markdown_link(target: str, source: Path, root: Path) -> bool:
     resolved = (source.parent / path).resolve()
     return inside_root(resolved, root) and resolved.exists()
 
+def new_pointer_notes(root: Path, base_ref: str) -> list[Path]:
+    """Find new pointer notes, including untracked files and changed note types."""
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.PIPE)
+
+    if Path(os.fsdecode(git("rev-parse", "--show-toplevel")).strip()).resolve() != root:
+        raise ValueError("the vault must be the Git repository root")
+    base = os.fsdecode(git("rev-parse", "--verify", "--end-of-options", f"{base_ref}^{{commit}}")).strip()
+    changed = git("diff", "--no-renames", "--name-only", "--diff-filter=AM", "-z", base, "--", "*.md")
+    untracked = git("ls-files", "--others", "--exclude-standard", "-z", "--", "*.md")
+    untracked_paths = {os.fsdecode(p) for p in untracked.split(b"\0") if p}
+    paths = {os.fsdecode(p) for p in changed.split(b"\0") if p} | untracked_paths
+    result = []
+    for name in sorted(paths):
+        path = root / name
+        if not path.is_file() or path.is_symlink() or Path(name).parts[0] in SKIP_DIRS:
+            continue
+        fields, _ = frontmatter(path.read_text(encoding="utf-8", errors="replace"))
+        kind = fields.get("type", "").casefold()
+        if kind not in {"directory-file", "directory-location"}:
+            continue
+        previous = ""
+        if name not in untracked_paths:
+            try:
+                previous = git("show", f"{base}:{name}").decode("utf-8", errors="replace")
+            except subprocess.CalledProcessError:
+                pass
+        old_fields, _ = frontmatter(previous)
+        if old_fields.get("type", "").casefold() != kind:
+            result.append(path)
+    return result
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("vault", nargs="?", default=".", help="Cerebrum vault directory")
+    parser.add_argument("--check-new-pointers", action="store_true", help="review new Drive pointer notes against Git")
+    parser.add_argument("--base-ref", default="HEAD", help="Git commit or ref for the pointer check")
+    parser.add_argument("--allow-pointer", action="append", default=[], metavar="PATH", help="explicitly reviewed vault-relative pointer path")
     args = parser.parse_args()
     root = Path(args.vault).expanduser().resolve()
     if root.name.casefold() != "cerebrum" or not root.is_dir():
@@ -114,6 +150,15 @@ def main() -> int:
     def report(path: Path, message: str, line: int | None = None) -> None:
         relative = path.relative_to(root).as_posix()
         errors.append(f"{relative}:{line}: {message}" if line else f"{relative}: {message}")
+    if args.check_new_pointers:
+        try:
+            pointers = new_pointer_notes(root, args.base_ref)
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            parser.error(f"cannot compare pointer notes with Git: {error}")
+        allowed = set(args.allow_pointer)
+        for path in pointers:
+            if path.relative_to(root).as_posix() not in allowed:
+                report(path, "new pointer needs review; link the Drive folder or source directly, or explicitly allow this path")
 
     for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
