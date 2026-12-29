@@ -98,7 +98,15 @@ data class HealthReadResult(
     val warning: String? = null,
 )
 
-suspend fun readHealthForSync(context: Context, background: Boolean): HealthReadResult {
+suspend fun readHealthForSync(context: Context, background: Boolean): HealthReadResult = try {
+    readHealthForSyncAvailable(context, background)
+} catch (error: CancellationException) {
+    throw error
+} catch (error: Exception) {
+    HealthReadResult(null, "Health Connect unavailable (${error.javaClass.simpleName}); phone data can still sync.")
+}
+
+private suspend fun readHealthForSyncAvailable(context: Context, background: Boolean): HealthReadResult {
     val reader = HealthCaptureReader(context)
     val granted = reader.grantedPermissions()
     val missing = reader.requiredPermissions() - granted

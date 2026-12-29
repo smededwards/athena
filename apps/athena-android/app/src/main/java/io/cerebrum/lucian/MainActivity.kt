@@ -398,7 +398,7 @@ class MainActivity : ComponentActivity() {
         lastSynced = lastSyncedLabel()
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                val local = LocalCaptureReader(this@MainActivity).read()
+                val local = LocalCaptureReader(this@MainActivity).readRecent()
                 val health = readHealthForSync(this@MainActivity, background = false)
                 writeCaptureFiles(local)
                 val result = SyncClient(this@MainActivity).postWeeklyCapture(local, health.capture)
@@ -782,7 +782,7 @@ class MainActivity : ComponentActivity() {
                         Text(pendingVaultAction)
                     }
                 },
-                text = { Text("Updates this phone from GitHub. Replaces matching files and removes conflict copies.") },
+                text = { Text("Updates this phone from GitHub. Pull stops if a matching vault file has local changes.") },
                 confirmButton = { SecondaryButton(onClick = { onConfirmVaultAction(pendingVaultAction) }) { Text("Continue") } },
                 dismissButton = { SecondaryButton(onClick = onCancelVaultAction) { Text("Cancel") } },
             )

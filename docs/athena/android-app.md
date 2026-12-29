@@ -17,7 +17,7 @@ Install or update a connected debug device with:
 ./gradlew installDebug
 ```
 
-The app reads the complete available call log (including incoming and outgoing calls), SMS, contacts, and Health Connect data only after the corresponding phone permissions are granted. A call-log provider failure now fails the sync instead of being treated as an empty call log. Health Connect reads all pages for each configured type across the rolling seven-day window: steps, heart-rate samples, sleep-session duration, and weight. Sleep sessions are clipped to the capture window before duration totals are calculated. Manual and daily syncs send the configured endpoint payload. A missing Health Connect permission is reported by health type; phone communication data can still sync.
+The phone check reads the complete available call and SMS history. Sync reads the last seven days, extending back to the last successful sync with a one-day overlap after an outage. Contacts and Health Connect data require their corresponding permissions. A call-log provider failure now fails the sync instead of being treated as an empty call log. Health Connect reads all pages for each configured type across the rolling seven-day window: steps, heart-rate samples, sleep-session duration, and weight. Sleep sessions are clipped to the capture window before duration totals are calculated. Manual and daily syncs send the configured endpoint payload. A missing Health Connect permission is reported by health type; phone communication data can still sync.
 
 ## Current Device Diagnostics
 
