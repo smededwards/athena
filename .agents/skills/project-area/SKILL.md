@@ -36,3 +36,7 @@ I treat areas as ongoing responsibilities. I keep each record focused on:
 ## Source
 
 Adapted from the internal Cerebrum-Arc Project/Area skill and updated to match [Cerebrum Vault Guidance](../../../docs/cerebrum/vault-guidance.md).
+
+## Cerebrum Role Guidance
+
+When creating or revising a record's purpose, use the Cerebrum skill's Five Principles and link its Athena guide from the canonical record.
