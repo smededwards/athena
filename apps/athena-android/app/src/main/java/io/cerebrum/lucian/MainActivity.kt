@@ -782,7 +782,7 @@ class MainActivity : ComponentActivity() {
                         Text(pendingVaultAction)
                     }
                 },
-                text = { Text("Updates this phone from GitHub. Replaces matching files and removes conflict copies.") },
+                text = { Text("Updates this phone from GitHub. Pull stops if a matching vault file has local changes.") },
                 confirmButton = { SecondaryButton(onClick = { onConfirmVaultAction(pendingVaultAction) }) { Text("Continue") } },
                 dismissButton = { SecondaryButton(onClick = onCancelVaultAction) { Text("Cancel") } },
             )
