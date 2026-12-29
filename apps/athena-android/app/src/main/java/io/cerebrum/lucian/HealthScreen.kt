@@ -65,14 +65,14 @@ fun HealthScreen(
         editing = existing
         kind = type
     }
-    if (kind == "reminders") {
-        PageBack { kind = "" }
-        ReminderSettings(LocalContext.current, onEnableReminders)
-        return
-    }
     if (kind == "followups") {
         PageBack { kind = "" }
         FollowUpsScreen()
+        return
+    }
+    if (kind == "reminders") {
+        PageBack { kind = "" }
+        ReminderSettings(LocalContext.current, onEnableReminders)
         return
     }
     if (kind == "habits") {
@@ -97,7 +97,7 @@ fun HealthScreen(
         return
     }
     if (kind.isNotEmpty()) {
-        HealthEditor(kind, editing, onCancel = ::closeEditor, onSave = ::saveEntry)
+        HealthEditor(kind, editing, onCancel = ::closeEditor, onSave = ::saveEntry, onDraftChanged = onDraftChanged)
         if (saveError.isNotEmpty()) Text(saveError, color = MaterialTheme.colorScheme.error)
         return
     }
@@ -120,8 +120,8 @@ fun HealthScreen(
             }, modifier = Modifier.fillMaxWidth()) { Text("Today's Mood Check-In") }
             SecondaryButton(onClick = { open("meds") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Check-In") }
             SecondaryButton(onClick = { open("habits") }, modifier = Modifier.fillMaxWidth()) { Text("Habit Check-In") }
-            SecondaryButton(onClick = { open("reminders") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Reminders") }
             SecondaryButton(onClick = { open("followups") }, modifier = Modifier.fillMaxWidth()) { Text("Gentle Follow-Ups") }
+            SecondaryButton(onClick = { open("reminders") }, modifier = Modifier.fillMaxWidth()) { Text("Medication Reminders") }
             SecondaryButton(onClick = { open("heart") }, modifier = Modifier.fillMaxWidth()) { Text("Log Heart Symptoms") }
             SecondaryButton(onClick = {
                 val manager = android.appwidget.AppWidgetManager.getInstance(context)
@@ -144,7 +144,8 @@ fun TrackHealthDraft(dirty: Boolean, onChanged: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun HealthEditor(kind: String, existing: JSONObject?, onCancel: () -> Unit, onSave: (JSONObject) -> Unit) {
+private fun HealthEditor(kind: String, existing: JSONObject?, onCancel: () -> Unit, onSave: (JSONObject) -> Unit,
+                         onDraftChanged: (Boolean) -> Unit) {
     fun initial(key: String, fallback: String = "") = existing?.optString(key)?.takeUnless { it == "null" } ?: fallback
     var date by remember { mutableStateOf(initial("date", LocalDate.now().toString())) }
     var time by remember { mutableStateOf(initial(if (kind == "dose") "actualTime" else "time",
@@ -160,8 +161,19 @@ private fun HealthEditor(kind: String, existing: JSONObject?, onCancel: () -> Un
     var ecg by remember { mutableStateOf(initial("ecg")) }
     var followUp by remember { mutableStateOf(initial("followUp")) }
     var error by remember { mutableStateOf("") }
+    val draft = listOf(date, time, item, dose, unit, status, category, note, duration, pulse, ecg, followUp)
+    val initialDraft = remember { draft }
+    val dirty = draft != initialDraft
+    var discard by remember { mutableStateOf(false) }
+    TrackHealthDraft(dirty, onDraftChanged)
+    fun back() { if (dirty) discard = true else onCancel() }
+    BackHandler { back() }
+    if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text("Discard Changes?") },
+        text = { Text("Your unsubmitted health entry will be discarded.") },
+        confirmButton = { SolidButton(onClick = onCancel) { Text("Discard") } },
+        dismissButton = { SecondaryButton(onClick = { discard = false }) { Text("Cancel") } })
 
-    PageBack(onCancel)
+    PageBack { back() }
     Text(if (kind == "dose") "Medicine or Supplement" else "Heart Symptoms", style = MaterialTheme.typography.headlineSmall)
     Field("Date (YYYY-MM-DD)", date, { date = it })
     if (kind == "dose") {
