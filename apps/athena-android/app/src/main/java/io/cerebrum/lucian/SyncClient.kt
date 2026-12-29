@@ -65,6 +65,11 @@ class SyncClient(private val context: Context) {
                 throw IOException("Connector rejected the capture")
             }
             val capabilities = response.optJSONArray("capabilities")
+            val captureIds = capabilities != null && (0 until capabilities.length()).any {
+                capabilities.optString(it) == "capture-ids-v1"
+            }
+            context.getSharedPreferences("sync_state", Context.MODE_PRIVATE).edit()
+                .putBoolean("capture_ids_v1", captureIds).apply()
             val supportsV2 = capabilities != null && (0 until capabilities.length()).any {
                 capabilities.optString(it) == "health-v2"
             }
@@ -88,6 +93,8 @@ class SyncClient(private val context: Context) {
     }
 
     private fun payload(local: LocalCapture, health: HealthCapture?, healthV2: JSONObject?): JSONObject = JSONObject().apply {
+        val captureIds = context.getSharedPreferences("sync_state", Context.MODE_PRIVATE)
+            .getBoolean("capture_ids_v1", false)
         val periodEnd = health?.periodEnd ?: Instant.now()
         val periodStart = health?.periodStart ?: periodEnd.minus(7, ChronoUnit.DAYS)
         put("token", BuildConfig.LUCIAN_SYNC_TOKEN)
@@ -97,7 +104,7 @@ class SyncClient(private val context: Context) {
         put("calls", JSONArray().apply {
             local.calls.forEach { call ->
                 put(JSONObject().apply {
-                    put("recordId", call.recordId)
+                    put("recordId", if (captureIds) call.recordId else call.legacyRecordId)
                     put("occurredAt", Instant.ofEpochMilli(call.occurredAt).toString())
                     put("fromNumber", logNumber(call.number))
                     put("contactName", call.contactName ?: JSONObject.NULL)
@@ -109,7 +116,7 @@ class SyncClient(private val context: Context) {
         put("sms", JSONArray().apply {
             local.messages.forEach { message ->
                 put(JSONObject().apply {
-                    put("recordId", message.recordId)
+                    put("recordId", if (captureIds) message.recordId else message.legacyRecordId)
                     put("occurredAt", Instant.ofEpochMilli(message.occurredAt).toString())
                     put("fromNumber", logNumber(message.address))
                     put("contactName", message.contactName ?: JSONObject.NULL)

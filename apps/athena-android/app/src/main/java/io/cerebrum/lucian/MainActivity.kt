@@ -398,7 +398,7 @@ class MainActivity : ComponentActivity() {
         lastSynced = lastSyncedLabel()
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching {
-                val local = LocalCaptureReader(this@MainActivity).read()
+                val local = LocalCaptureReader(this@MainActivity).readRecent()
                 val health = readHealthForSync(this@MainActivity, background = false)
                 writeCaptureFiles(local)
                 val result = SyncClient(this@MainActivity).postWeeklyCapture(local, health.capture)
