@@ -25,7 +25,7 @@ data class Reminder(val time: LocalTime, val names: String, val enabled: Boolean
 
 object MedicationReminders {
     private const val LIMIT = 8
-    private const val CHANNEL = "medication_reminders_v3"
+    private const val CHANNEL = "medication_reminders_v2"
 
     fun read(context: Context): List<Reminder> {
         val raw = context.getSharedPreferences("medication_reminders", Context.MODE_PRIVATE).getString("items", "[]") ?: "[]"
@@ -52,7 +52,7 @@ object MedicationReminders {
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL, "Medication reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 250, 300, 250)
+                vibrationPattern = longArrayOf(0, 250, 150, 250)
             }
         )
         val items = read(context)

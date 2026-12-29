@@ -17,7 +17,7 @@ Install or update a connected debug device with:
 ./gradlew installDebug
 ```
 
-The app reads the complete available call log (including incoming and outgoing calls), SMS, contacts, and Health Connect data only after the corresponding phone permissions are granted. A call-log provider failure now fails the sync instead of being treated as an empty call log. Health Connect reads all pages for each configured type across the rolling seven-day window: steps, heart-rate samples, sleep-session duration, and weight. Sleep sessions are clipped to the capture window before duration totals are calculated. Manual and daily syncs send the configured endpoint payload. A missing Health Connect permission is reported by health type; phone communication data can still sync.
+The phone check reads the complete available call and SMS history. Sync reads the last seven days, extending back to the last successful sync with a one-day overlap after an outage. Contacts and Health Connect data require their corresponding permissions. A call-log provider failure now fails the sync instead of being treated as an empty call log. Health Connect reads all pages for each configured type across the rolling seven-day window: steps, heart-rate samples, sleep-session duration, and weight. Sleep sessions are clipped to the capture window before duration totals are calculated. Manual and daily syncs send the configured endpoint payload. A missing Health Connect permission is reported by health type; phone communication data can still sync.
 
 ## Current Device Diagnostics
 
@@ -72,17 +72,22 @@ this marker retain their original scale. Editing one converts the former
 negative-direction ratings for starting tasks, distractibility and overwhelm.
 Existing notes are retained when editing an older check-in.
 
-## Habits and Widget
+## Habits, widget and reminders
 
-Open Health to record daily habits and weekly strength training. Habit changes are saved when you tap Save Habits. Weekly entries use the Monday of the current week.
+Open Health to record daily habits and weekly strength training. Habit changes are saved
+only when you tap Save Habits. Weekly entries use the Monday of the current week.
 
-Use Add Home Screen Widget to pin Athena Check-Ins. Next cycles through the check-ins and Open launches the selected screen.
+Use Add Home Screen Widget to pin Athena Check-Ins. Next cycles through mood,
+medication, habits and heart symptoms. Open launches the selected screen.
 
-Mood and habit records sync after the connector advertises mood-habits-v1. See the Lucian Health V2 README for deployment steps. Existing check-in records remain available on the phone and in the historical sheet.
+Medication Reminders lets you edit names, times and enabled status on the phone.
+Enable Notifications requests notification permission and, where needed, exact alarm
+access. Without exact alarm access Android can delay reminders. Alarms are rescheduled
+after reboot and clock or time zone changes. A reminder never marks a dose as taken.
 
-## Medication Reminders
-
-Medication Reminders lets you edit names, times and enabled status on the phone. Enable Notifications requests notification permission and, where needed, exact alarm access. Without exact alarm access Android can delay reminders. Alarms are rescheduled after reboot and clock or time zone changes. A reminder never marks a dose as taken.
+Mood and habit records sync after the connector advertises mood-habits-v1. See the
+Lucian Health V2 README for deployment steps. Existing check-in records remain available
+on the phone and in the historical sheet.
 
 ## Gentle Follow-Ups
 
@@ -91,9 +96,9 @@ sheet link. **Send Test Notification** posts a generic notification immediately.
 It does not read the sheet, contact anyone or change a check-in.
 
 WorkManager requests a check around 10am local time. Philotes runs on alternate
-calendar days from the configured start date. Android may delay background work.
+calendar days starting 27 December 2026. Android may delay background work.
 Clock and time-zone changes and reboot reschedule the work. A failed source
-read produces no suggestion. Lock-screen notifications use a private visibility setting.
+read produces no suggestion. Follow-up notifications can contain the suggested name. Android controls what appears on the lock screen and mirrored watches.
 The app retains the last suggested name privately to avoid repeating it when
 alternatives exist. Unknown contact dates carry no overdue claim.
 

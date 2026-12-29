@@ -17,6 +17,7 @@ sys.path.insert(0, str(ATHENA_ROOT / ".agents" / "scripts"))
 import athena_mcp
 import cerebrum_google
 from project_config import project_settings
+import plutus_statements
 
 
 def print_attention(result: dict) -> None:
@@ -174,6 +175,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="cerebrum", description="Run Athena's Cerebrum functions from a terminal.")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    plutus = sub.add_parser("plutus", help="Convert Plutus statements.")
+    plutus_sub = plutus.add_subparsers(dest="plutus_action", required=True)
+    statements = plutus_sub.add_parser("statements", help="Work with statement files.")
+    statement_sub = statements.add_subparsers(dest="statement_action", required=True)
+    convert = statement_sub.add_parser("convert", help="Convert a local PDF to CSV.")
+    convert.add_argument("pdf", type=Path, help="Local PDF statement.")
+    convert.add_argument("--output", "-o", type=Path, help="New CSV path (default: beside PDF).")
+
     attention = sub.add_parser("attention", help="Show current Project and Area attention lanes.")
     attention.add_argument("--date", help="Anchor date in YYYY-MM-DD format.")
     attention.add_argument("--json", action="store_true", help="Print the structured response as JSON.")
@@ -246,7 +255,9 @@ def main() -> int:
 
     args = parser.parse_args()
     try:
-        if args.command == "attention":
+        if args.command == "plutus":
+            print(f"Created {plutus_statements.convert(args.pdf, args.output)}")
+        elif args.command == "attention":
             result = athena_mcp.current_attention({"anchor_date": args.date} if args.date else {})
             if args.json:
                 print(json.dumps(result, indent=2, ensure_ascii=False))

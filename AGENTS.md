@@ -33,8 +33,7 @@
 - I document purpose, trigger, inputs, steps, safety boundaries and expected output.
 - I keep skills AI-agnostic where practical and exclude credentials and private personal records.
 - When I adapt an external skill, I record its source and license.
-
-- For recurring session learning, use `.agents/skills/improve-system/SKILL.md` and record general outcomes in `docs/athena/session-learning.md`.
+- For recurring session learning, use `.agents/skills/improve-system/SKILL.md` and record outcomes in `docs/athena/session-learning.md`.
 
 ## Development Principles
 
@@ -46,6 +45,9 @@
 - I validate inputs at trust boundaries, preserve error handling that prevents data loss, and make failures visible and actionable.
 - I define observable success criteria before implementation. For code changes, I run the narrowest relevant tests and checks, then the required CI before merge.
 - I review the finished change against these principles before handoff.
+- For device integrations, I distinguish delivery from the observed hardware result and identify any remaining user verification.
+- When the user requests a handover or draft, I deliver it in the requested form and preserve the requested delivery channel.
+- For data backfills, I compare the source and destination over the requested range and report any gaps or records I could not verify.
 
 ## Implementation Review
 
@@ -60,3 +62,19 @@
 - Read `docs/cerebrum/vault-guidance.md` before changing live Cerebrum records or its Obsidian views.
 - Keep user-facing Markdown knowledge records and the Obsidian Base configuration required by their Dashboard in Cerebrum.
 - Keep all planning-with-files plans under Athena's `.planning/` directory, including plans for Cerebrum work.
+
+<!-- athena-workflow-entry -->
+## Athena workflow
+
+For substantive tasks, route the target directory and a short, nonprivate task summary through Athena.
+
+    python3 ~/Developer/athena/.agents/workflows/route.py --cwd "$PWD" --task "short task summary"
+
+Read the selected guides, required skills and applicable project guidance. Load relevant candidate skills as needed. Athena owns shared guidance, scripts and hooks. Inspect native commands before running local checks. Ask before external scans, paid services, deployments, publishing or destructive changes unless already authorised.
+
+If Athena is unavailable, follow the available project instructions and report the gap.
+
+<!-- cerebrum-project-knowledge -->
+## Project knowledge
+
+For planning, tasks and project documentation, read the `project_knowledge` paths returned by the Athena router. Use the returned Cerebrum record and directory as context. A `context` kind indicates a broader reference. Keep executable configuration, public documentation and tool-dependent files in the repository.
