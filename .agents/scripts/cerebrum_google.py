@@ -459,6 +459,14 @@ def write_sheet(spreadsheet_id: str, sheet_name: str, cell_range: str, values: o
         print("Cancelled; no Drive change was made.")
         return {"status": "cancelled", "file": metadata.get("name"), "range": target}
 
+    # Sheets has no revision precondition for batchUpdate. Recheck immediately
+    # before writing and refuse if the preview is stale.
+    latest = read_sheet(spreadsheet_id, sheet_name, cell_range, "UNFORMATTED_VALUE").get("values", [])
+    latest_rect = [[latest[r][c] if r < len(latest) and c < len(latest[r]) else ""
+                    for c in range(columns)] for r in range(rows)]
+    if latest_rect != current_rect or latest_revision_id(spreadsheet_id) != revision_id:
+        raise GoogleError("The Sheet changed after the preview; no write was made. Review it again.")
+
     cell_data = []
     for row in proposed:
         cells = []
@@ -479,7 +487,6 @@ def write_sheet(spreadsheet_id: str, sheet_name: str, cell_range: str, values: o
             "rows": cell_data,
             "fields": "userEnteredValue",
         }}],
-        "writeControl": {"requiredRevisionId": revision_id},
     }
     write_error: GoogleError | None = None
     try:
