@@ -4,19 +4,27 @@ import android.content.Context
 import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.util.AtomicFile
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
+import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
+import java.nio.file.Files
+import java.security.MessageDigest
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+internal fun canReplaceVaultFile(local: String?, incoming: String, baseline: String?): Boolean =
+    local == incoming || local == baseline
 
 class VaultGitSync(private val context: Context) {
     companion object {
@@ -28,13 +36,27 @@ class VaultGitSync(private val context: Context) {
     suspend fun pull(folderUri: Uri, token: String): String = withContext(Dispatchers.IO) {
         require(token.isNotBlank()) { "A GitHub token is required to pull this private repository." }
         val vault = requireWritableVault(folderUri)
-        val git = openOrClone(token)
-        git.pull().setRemote("origin").setRemoteBranchName(BRANCH)
-            .setCredentialsProvider(credentials(token)).call()
-        copyDirectoryToVault(git.repository.workTree, vault)
-        val removedConflicts = deleteGeneratedConflictFiles(vault)
-        if (removedConflicts == 0) "Pulled the Cerebrum vault from GitHub."
-        else "Pulled the Cerebrum vault from GitHub and removed $removedConflicts generated conflict file(s)."
+        val existingRepo = File(context.filesDir, REPO_DIRECTORY).resolve(".git").isDirectory
+        openOrClone(token).use { git ->
+            check(git.status().call().isClean) { "The local Git checkout has changes. Review it before pulling." }
+            val source = git.repository.workTree
+            val folderKey = digest(folderUri.toString().byteInputStream())
+            val state = AtomicFile(File(context.filesDir, "vault-sync-$folderKey.json"))
+            val baseline = if (state.baseFile.exists()) {
+                val saved = JSONObject(state.readFully().toString(Charsets.UTF_8))
+                saved.keys().asSequence().associateWith { saved.getString(it) }
+            } else {
+                (if (existingRepo && vault.listFiles().isNotEmpty()) snapshot(source) else emptyMap())
+                    .also { saveBaseline(state, it) }
+            }
+            val result = git.pull().setRemote("origin").setRemoteBranchName(BRANCH)
+                .setCredentialsProvider(credentials(token)).call()
+            check(result.isSuccessful) { "Git could not merge the remote changes. Review the local checkout before retrying." }
+            checkVault(source, vault, baseline)
+            copyDirectoryToVault(source, vault, baseline, source)
+            saveBaseline(state, snapshot(source))
+        }
+        "Pulled the Cerebrum vault from GitHub."
     }
 
     private fun requireWritableVault(folderUri: Uri): DocumentFile {
@@ -54,28 +76,93 @@ class VaultGitSync(private val context: Context) {
 
     private fun credentials(token: String) = UsernamePasswordCredentialsProvider("x-access-token", token)
 
-    private fun copyDirectoryToVault(source: File, target: DocumentFile?) {
+    private fun saveBaseline(state: AtomicFile, baseline: Map<String, String>) {
+        val json = JSONObject()
+        baseline.forEach { (path, hash) -> json.put(path, hash) }
+        val output = state.startWrite()
+        try {
+            output.write(json.toString().toByteArray(Charsets.UTF_8))
+            state.finishWrite(output)
+        } catch (error: Exception) {
+            state.failWrite(output)
+            throw error
+        }
+    }
+
+    private fun digest(input: InputStream): String = input.use {
+        val hash = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = it.read(buffer)
+            if (count < 0) break
+            hash.update(buffer, 0, count)
+        }
+        hash.digest().joinToString("") { byte -> "%02x".format(byte) }
+    }
+
+    private fun snapshot(root: File): Map<String, String> = buildMap {
+        fun visit(dir: File) {
+            val children = dir.listFiles() ?: error("Could not read the local Git checkout.")
+            for (file in children) {
+                if (file.name == ".git") continue
+                check(!Files.isSymbolicLink(file.toPath())) { "Symbolic links cannot be copied to the vault." }
+                if (file.isDirectory) visit(file)
+                else put(file.relativeTo(root).invariantSeparatorsPath, digest(file.inputStream()))
+            }
+        }
+        visit(root)
+    }
+
+    private fun checkVault(source: File, vault: DocumentFile, baseline: Map<String, String>) {
+        fun visit(dir: File, target: DocumentFile?) {
+            val children = dir.listFiles() ?: error("Could not read the local Git checkout.")
+            for (file in children) {
+                if (file.name == ".git") continue
+                check(!Files.isSymbolicLink(file.toPath())) { "Symbolic links cannot be copied to the vault." }
+                val relative = file.relativeTo(source).invariantSeparatorsPath
+                val current = target?.findFile(file.name)
+                if (file.isDirectory) {
+                    check(current == null || current.isDirectory) { "Local vault conflict: $relative" }
+                    visit(file, current)
+                } else {
+                    check(current == null || current.isFile) { "Local vault conflict: $relative" }
+                    val local = current?.let {
+                        digest(context.contentResolver.openInputStream(it.uri) ?: error("Could not read $relative"))
+                    }
+                    val incoming = digest(file.inputStream())
+                    check(canReplaceVaultFile(local, incoming, baseline[relative])) { "Local vault conflict: $relative" }
+                }
+            }
+        }
+        visit(source, vault)
+    }
+
+    private fun copyDirectoryToVault(source: File, target: DocumentFile?, baseline: Map<String, String>, root: File) {
         requireNotNull(target) { "The selected vault folder is no longer available." }
-        source.listFiles()?.filterNot { it.name == ".git" }?.forEach { file ->
+        val children = source.listFiles() ?: error("Could not read the local Git checkout.")
+        children.filterNot { it.name == ".git" }.forEach { file ->
             val name = file.name ?: return@forEach
             if (file.isDirectory) {
                 val existing = target.findFile(name)
                 val destination = when {
                     existing == null -> target.createDirectory(name)
                     existing.isDirectory -> existing
-                    else -> {
-                        check(existing.delete()) { "Could not replace the vault file '$name' with a folder." }
-                        target.createDirectory(name)
-                    }
+                    else -> error("Local vault conflict: $name")
                 } ?: error("Could not create the vault folder '$name'. Check the selected folder permission and available storage.")
-                copyDirectoryToVault(file, destination)
+                copyDirectoryToVault(file, destination, baseline, root)
             } else {
                 val existing = target.findFile(name)
                 if (existing?.isDirectory == true) {
-                    check(deleteTree(existing)) { "Could not replace the vault folder '$name' with a file." }
+                    error("Local vault conflict: $name")
                 }
                 val current = target.findFile(name)
-                if (current == null || !sameFile(current, file)) {
+                val relative = file.relativeTo(root).invariantSeparatorsPath
+                val local = current?.let {
+                    digest(context.contentResolver.openInputStream(it.uri) ?: error("Could not read $relative"))
+                }
+                val incoming = digest(file.inputStream())
+                check(canReplaceVaultFile(local, incoming, baseline[relative])) { "Local vault conflict: $relative" }
+                if (local != incoming) {
                     writeFile(target, name, file, current)
                 }
             }
@@ -90,38 +177,6 @@ class VaultGitSync(private val context: Context) {
             (context.contentResolver.openOutputStream(child.uri, "wt")
                 ?: error("Could not open $name for writing")).use { output -> input.copyTo(output) }
         }
-    }
-
-    private fun deleteGeneratedConflictFiles(folder: DocumentFile): Int {
-        var deleted = 0
-        folder.listFiles()?.forEach { child ->
-            val name = child.name.orEmpty()
-            if (child.isDirectory) deleted += deleteGeneratedConflictFiles(child)
-            else if (name.matches(Regex(".+\\.github-conflict(?:-\\d+)?(?:\\.[^./]+)?"))) {
-                check(child.delete()) { "Could not remove generated conflict file '$name'." }
-                deleted++
-            }
-        }
-        return deleted
-    }
-
-    private fun deleteTree(item: DocumentFile): Boolean {
-        if (item.isDirectory) item.listFiles()?.forEach { child ->
-            if (!deleteTree(child)) return false
-        }
-        return item.delete()
-    }
-
-    private fun sameFile(target: DocumentFile, source: File): Boolean {
-        if (target.length() != source.length()) return false
-        context.contentResolver.openInputStream(target.uri)?.use { input ->
-            FileInputStream(source).use { sourceInput ->
-                val targetBytes = input.readBytes()
-                val sourceBytes = sourceInput.readBytes()
-                return targetBytes.contentEquals(sourceBytes)
-            }
-        }
-        return false
     }
 
 }

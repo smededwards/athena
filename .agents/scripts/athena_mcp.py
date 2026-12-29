@@ -216,11 +216,13 @@ def search_notes(args: dict[str, Any]) -> dict[str, Any]:
     root = vault_root() / "Resources" / "Drive-Folders"
     if root.is_dir():
         for path in sorted(root.glob("*.md")):
-            if path.is_symlink():
+            try:
+                path, relative = safe_note(path.relative_to(vault_root()).as_posix())
+            except RequestError:
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
             if all(term in text.casefold() for term in terms):
-                hits.append({"path": path.relative_to(vault_root()).as_posix(),
+                hits.append({"path": relative,
                              "title": parse_frontmatter(text).get("title", path.stem),
                              "status": "", "snippet": text[:500]})
     return {"results": hits[:limit], "count": len(hits), "truncated": len(hits) > limit}

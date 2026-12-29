@@ -30,7 +30,7 @@ class WeeklySyncWorker(
         }
 
         return runCatching {
-            val local = LocalCaptureReader(applicationContext).read()
+            val local = LocalCaptureReader(applicationContext).readRecent()
             val health = readHealthForSync(applicationContext, background = true)
             val result = SyncClient(applicationContext).postWeeklyCapture(local, health.capture, background = true)
             result to listOfNotNull(health.warning, result.dailyWarning).joinToString("; ").ifBlank { null }
