@@ -47,6 +47,7 @@ I am starting with Current Attention: Athena synchronises the live Cerebrum vaul
 ## Decisions For Later
 
 - Which scheduler and hosting arrangement should run Athena workflows when the development computer is off?
+- Which system owns the operation queue, approvals, execution history and retry state?
 - Which production runtime, MCP transport and Android-to-Athena connection fit that use case?
 - Which model providers and agent profiles should the first workflows support?
 - Which reference projects provide code, and which provide patterns only?

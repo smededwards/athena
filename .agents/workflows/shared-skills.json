@@ -1,0 +1,196 @@
+[
+  {
+    "name": "karpathy-guidelines",
+    "path": "~/.codex/skills/karpathy-guidelines/SKILL.md",
+    "workflows": [
+      "development"
+    ],
+    "triggers": [],
+    "required_for": [
+      "development"
+    ]
+  },
+  {
+    "name": "humanizer",
+    "path": "~/.agents/skills/humanizer/SKILL.md",
+    "workflows": [
+      "writing"
+    ],
+    "triggers": [
+      "humanize",
+      "humanise",
+      "AI sounding",
+      "AI-sounding"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "clean-user-facing-text",
+    "path": "~/.agents/skills/clean-user-facing-text/SKILL.md",
+    "workflows": [
+      "writing",
+      "design"
+    ],
+    "triggers": [
+      "polish copy",
+      "finalise prose",
+      "finalize prose",
+      "user-facing text",
+      "UI copy"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "ui-ux-pro-max",
+    "path": "~/.codex/skills/ui-ux-pro-max/SKILL.md",
+    "workflows": [
+      "design"
+    ],
+    "triggers": [
+      "UI",
+      "UX",
+      "interface",
+      "design system",
+      "accessibility",
+      "responsive"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "impeccable",
+    "path": "~/.agents/skills/impeccable/SKILL.md",
+    "workflows": [
+      "design"
+    ],
+    "triggers": [
+      "redesign",
+      "polish UI",
+      "critique UI",
+      "visual direction"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "frontend-design",
+    "path": "~/.codex/skills/frontend-design/SKILL.md",
+    "workflows": [
+      "design"
+    ],
+    "triggers": [
+      "visual direction",
+      "restyle",
+      "frontend design"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "open-pr",
+    "path": "~/.agents/skills/open-pr/SKILL.md",
+    "workflows": [
+      "pull-requests"
+    ],
+    "triggers": [
+      "open PR",
+      "open a PR",
+      "prepare a PR",
+      "pull request"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "find-bugs",
+    "path": "~/.agents/skills/find-bugs/SKILL.md",
+    "workflows": [
+      "development",
+      "security"
+    ],
+    "triggers": [
+      "find bugs",
+      "review changes",
+      "code review",
+      "audit code"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "find-security-vulnerabilities-in-code",
+    "path": "~/.agents/skills/find-security-vulnerabilities-in-code/SKILL.md",
+    "workflows": [
+      "security"
+    ],
+    "triggers": [
+      "security review",
+      "vulnerabilities",
+      "security audit"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "api-security-testing",
+    "path": "~/.agents/skills/api-security-testing/SKILL.md",
+    "workflows": [
+      "security"
+    ],
+    "triggers": [
+      "API security",
+      "API security testing"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "obsidian-markdown",
+    "path": "~/.codex/skills/obsidian-markdown/SKILL.md",
+    "workflows": [
+      "vault"
+    ],
+    "triggers": [
+      "wikilink",
+      "wikilinks",
+      "frontmatter",
+      "Obsidian Markdown"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "obsidian-bases",
+    "path": "~/.codex/skills/obsidian-bases/SKILL.md",
+    "workflows": [
+      "vault"
+    ],
+    "triggers": [
+      "Obsidian Base",
+      "Obsidian Bases",
+      "Bases view"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "career-ops",
+    "path": "~/.codex/skills/career-ops/SKILL.md",
+    "workflows": [
+      "career"
+    ],
+    "triggers": [
+      "job application",
+      "job posting",
+      "CV",
+      "interview",
+      "job search"
+    ],
+    "required_for": []
+  },
+  {
+    "name": "markitdown",
+    "path": "~/Developer/athena/.agents/skills/markitdown/SKILL.md",
+    "workflows": [
+      "conversion"
+    ],
+    "triggers": [
+      "MarkItDown",
+      "convert",
+      "conversion",
+      "to Markdown"
+    ],
+    "required_for": []
+  }
+]

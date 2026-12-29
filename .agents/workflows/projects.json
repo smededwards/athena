@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "root": ".",
+      "active": true,
+      "guides": [
+        {
+          "source": "AGENTS.md",
+          "path": "../../AGENTS.md",
+          "scope": ".",
+          "kind": "guide"
+        }
+      ],
+      "skills": [
+        {
+          "name": "archive",
+          "description": "Review material for the Cerebrum Archive and require confirmation before any move.",
+          "path": "../skills/archive",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/archive/SKILL.md"
+        },
+        {
+          "name": "artemis-workflow",
+          "description": "Run Artemis's verified, evidence-based job search workflow using the Drive tracker and human-readable Artemis records.",
+          "path": "../skills/artemis-workflow",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/artemis-workflow/SKILL.md"
+        },
+        {
+          "name": "capture",
+          "description": "Classify supplied material for the current Cerebrum structure and prepare a scoped destination.",
+          "path": "../skills/capture",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/capture/SKILL.md"
+        },
+        {
+          "name": "career-ops",
+          "description": "\"Open-source AI job search agent -- evaluate offers, generate CVs, scan portals, track applications. Use when the user pastes a job URL or JD, asks to scan portals, generate a CV/PDF, track applications, prepare for interviews, draft outreach/emails, or run any career-ops mode.\"",
+          "path": "../skills/career-ops",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/career-ops/SKILL.md"
+        },
+        {
+          "name": "cerebrum-attention",
+          "description": "Summarize active and paused Cerebrum Projects and Areas that need attention using explicit record metadata.",
+          "path": "../skills/cerebrum-attention",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/cerebrum-attention/SKILL.md"
+        },
+        {
+          "name": "cerebrum-reading",
+          "description": "Search or read a requested note in the live Cerebrum vault through its read-only MCP connection.",
+          "path": "../skills/cerebrum-reading",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/cerebrum-reading/SKILL.md"
+        },
+        {
+          "name": "cerebrum-recovery",
+          "description": "Review a supplied Cerebrum archive for useful historical knowledge and compare it with the live vault before proposing recovery.",
+          "path": "../skills/cerebrum-recovery",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/cerebrum-recovery/SKILL.md"
+        },
+        {
+          "name": "corvus",
+          "description": "Apply the Corvus communications follow-up protocol using explicitly authorised sources and user-approved actions.",
+          "path": "../skills/corvus",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/corvus/SKILL.md"
+        },
+        {
+          "name": "first-person",
+          "description": "Preserve genuine first-person material while keeping Cerebrum reference and system prose neutral.",
+          "path": "../skills/first-person",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/first-person/SKILL.md"
+        },
+        {
+          "name": "grammar-check",
+          "description": "Review current Cerebrum prose for confirmed errors while preserving meaning, links, metadata, and British spelling.",
+          "path": "../skills/grammar-check",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/grammar-check/SKILL.md"
+        },
+        {
+          "name": "humanizer",
+          "description": "|",
+          "path": "../skills/humanizer",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/humanizer/SKILL.md"
+        },
+        {
+          "name": "improve-system",
+          "description": "Review recent assistant sessions for repeated friction and improve Athena skills and workflows using evidence.",
+          "path": "../skills/improve-system",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/improve-system/SKILL.md"
+        },
+        {
+          "name": "job-application-planning",
+          "description": "When a job URL is added or shared, verify the role and application route, evaluate the opportunity using Career Ops, and prepare a role-specific plan for tailoring the application.",
+          "path": "../skills/job-application-planning",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/job-application-planning/SKILL.md"
+        },
+        {
+          "name": "karpathy-guidelines",
+          "description": "Behavioral guidelines to reduce common LLM coding mistakes. Use when writing, reviewing, or refactoring code to avoid overcomplication, make surgical changes, surface assumptions, and define verifiable success criteria.",
+          "path": "../skills/karpathy-guidelines",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/karpathy-guidelines/SKILL.md"
+        },
+        {
+          "name": "llm-council",
+          "description": "\"Pressure-test consequential decisions through five distinct advisor perspectives, anonymous peer review, and a synthesized recommendation. Trigger when the user asks to 'council this', 'run the council', 'war room this', 'pressure-test this', 'stress-test this', or 'debate this'. Also use for genuine decisions with meaningful tradeoffs when the user asks for multiple perspectives. Do not use for factual lookups, simple yes/no questions, routine writing, or summaries.\"",
+          "path": "../skills/llm-council",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/llm-council/SKILL.md"
+        },
+        {
+          "name": "planning-with-files",
+          "description": "\"Persistent file-based planning for multi-step AI-agent work. Keeps task_plan.md, findings.md, and progress.md on disk; lifecycle hooks inject selected project planning context. Automatic recovery reads project planning files only. Explicit session-catchup.py --metadata reads same-project local agent session records and emits aggregate counts only; --replay may emit bounded nonce-framed excerpts. Optional gated mode can request continuation only when the host supports it and never runs commands declared in Markdown. The skill has no network upload path. Use for research or work needing 5+ tool calls.\"",
+          "path": "../skills/planning-with-files",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/planning-with-files/SKILL.md"
+        },
+        {
+          "name": "project-area",
+          "description": "Create or maintain Cerebrum records for finite projects and ongoing life areas, preserving their different information models.",
+          "path": "../skills/project-area",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/project-area/SKILL.md"
+        },
+        {
+          "name": "reviews",
+          "description": "Run Cerebrum weekly, 15 day sprint, and 90 day reviews and turn them into clear decisions and next actions.",
+          "path": "../skills/reviews",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/reviews/SKILL.md"
+        },
+        {
+          "name": "unslop",
+          "description": "Remove AI writing patterns from prose using either audit-only detection or a two-pass rewrite flow (diagnosis then reconstruction). Use this skill when editing, reviewing, or rewriting AI-generated content to make it sound human. Triggers on requests to \"humanize\", \"de-slop\", \"fix AI text\", \"make it sound human\", \"remove AI patterns\", or when reviewing text that contains obvious AI tells like \"Here's the thing:\", \"Let that sink in\", or \"In today's fast-paced landscape\". Also use when the user pastes text and says it \"sounds like ChatGPT\", \"sounds robotic\", \"needs to sound more natural\", or asks you to \"clean up\" drafted content before publishing.",
+          "path": "../skills/unslop",
+          "scope": ".",
+          "source": "~/Developer/athena/.agents/skills/unslop/SKILL.md"
+        }
+      ],
+      "stacks": [],
+      "review": [],
+      "entrypoint": true
+    }
+  ]
+}
